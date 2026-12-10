@@ -12,15 +12,13 @@ import { loadQishuiRetiredNotice, openQishuiRetiredPrompt, useQishuiRetiredStore
 
 const LAST_SEEN_RELEASE_NOTES_VERSION_STORAGE_KEY = 'folia_last_seen_guide_version';
 
-export type StartupExperienceStep = 'release-notes' | 'playback-entry-view' | 'ponder' | 'local-folder-access' | 'qishui-retired' | null;
+export type StartupExperienceStep = 'release-notes' | 'playback-entry-view' | 'local-folder-access' | 'qishui-retired' | null;
 
 type StartupExperienceState = {
     isCurrentRelease: boolean;
-    /** Ponder onboarding was completed in some version (it is shown once per install). */
-    hasSeenPonder: boolean;
     /**
-     * Ponder onboarding was completed in this version. It is the last startup step and nothing else opens it,
-     * so this means the whole sequence already ran for this release.
+     * This release's startup sequence is done: the release notes were read and the entry-view choice answered.
+     * (The Ponder gate was removed from the sequence in the local embedded build.)
      */
     hasFinishedThisRelease: boolean;
     hasSeenReleaseNotes: boolean;
@@ -57,7 +55,6 @@ type StartupExperienceState = {
 /** Chooses the next blocking surface while ensuring that two startup dialogs never overlap. */
 export const resolveStartupExperienceStep = ({
     isCurrentRelease,
-    hasSeenPonder,
     hasFinishedThisRelease,
     hasSeenReleaseNotes,
     isReleaseNotesOpen,
@@ -87,7 +84,6 @@ export const resolveStartupExperienceStep = ({
     if ((releaseDue && !hasChosenPlaybackEntryView) || needsLibrarySuitePrompt || needsSourcesPrompt) {
         return 'playback-entry-view';
     }
-    if (releaseDue && !hasSeenPonder) return 'ponder';
     if (needsLocalFolderAccessPrompt) return 'local-folder-access';
     return needsQishuiRetiredPrompt && !isLocalFolderAccessPending ? 'qishui-retired' : null;
 };
@@ -106,9 +102,7 @@ const readLastSeenReleaseNotesVersion = (): string | null => (
  * choice alone, so installs that answered the older single-page prompt are not asked again.
  */
 export const useStartupExperienceGate = () => {
-    const lastSeenPonderVersion = useSettingsModalStore(state => state.lastSeenGuideVersion);
     const isPonderOnboardingOpen = useSettingsModalStore(state => state.isUserGuideModalOpen);
-    const setIsPonderOnboardingOpen = useSettingsModalStore(state => state.setIsUserGuideModalOpen);
     const hasChosenPlaybackEntryView = usePlaybackEntryViewStore(state => state.hasChosenPlaybackEntryView);
     const hasSeenLibrarySuitePrompt = usePlaybackEntryViewStore(state => state.hasSeenLibrarySuitePrompt);
     const needsLibrarySuitePrompt = hasOnboardingLibrarySuiteChoice() && !hasSeenLibrarySuitePrompt;
@@ -127,8 +121,10 @@ export const useStartupExperienceGate = () => {
     // Dev shortcut (devLaunchFlags.ts): nothing opens and nothing is marked seen, so turning it off brings the sequence back.
     const nextStep = skipsStartupExperience ? null : resolveStartupExperienceStep({
         isCurrentRelease: Boolean(appVersion && USER_GUIDE_AUTO_OPEN_VERSION === appVersion),
-        hasSeenPonder: lastSeenPonderVersion !== null,
-        hasFinishedThisRelease: Boolean(appVersion && lastSeenPonderVersion === appVersion),
+        // The Ponder gate was removed from the startup sequence (the local embedded build has no
+        // tutorial host). The release sequence is now considered done once release notes were read
+        // and the playback-entry choice was answered.
+        hasFinishedThisRelease: Boolean(appVersion && lastSeenReleaseNotesVersion === appVersion && hasChosenPlaybackEntryView),
         hasSeenReleaseNotes: Boolean(appVersion && lastSeenReleaseNotesVersion === appVersion),
         isReleaseNotesOpen,
         hasChosenPlaybackEntryView,
@@ -164,14 +160,12 @@ export const useStartupExperienceGate = () => {
                 withSources: sourcesOnboardingStatus === 'owed',
                 withLibrarySuite: hasOnboardingLibrarySuiteChoice(),
             });
-        } else if (nextStep === 'ponder') {
-            setIsPonderOnboardingOpen(true);
         } else if (nextStep === 'local-folder-access') {
             openLocalFolderAccessPrompt();
         } else if (nextStep === 'qishui-retired') {
             openQishuiRetiredPrompt();
         }
-    }, [nextStep, sourcesOnboardingStatus, setIsPonderOnboardingOpen]);
+    }, [nextStep, sourcesOnboardingStatus]);
 
     const closeReleaseNotes = useCallback(() => {
         if (appVersion) {

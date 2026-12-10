@@ -38,6 +38,8 @@ const statusOf = (provider: ProviderAccountSummary, t: ReturnType<typeof useTran
 };
 
 const LibraryTuiAccountList: React.FC<LibraryTuiAccountListProps> = ({ account, isInteractive, accentColor, isDaylight, heading, onClose }) => {
+    // 本地化构建：在线平台账户列表入口已移除，保留组件壳以不破坏调用方的类型与布局测量。
+    return null;
     const { t } = useTranslation();
     const { providers, activeProviderId } = useLibraryAccountProviders(account);
     const logout = useLibraryAccountSelector(account, snapshot => snapshot.logout);

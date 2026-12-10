@@ -5,7 +5,6 @@ import { resolveStartupExperienceStep } from '../../../src/hooks/useStartupExper
 
 const readyState = {
     isCurrentRelease: true,
-    hasSeenPonder: false,
     hasFinishedThisRelease: false,
     hasSeenReleaseNotes: false,
     isReleaseNotesOpen: false,
@@ -22,7 +21,7 @@ const readyState = {
 };
 
 describe('startup experience gate', () => {
-    it('orders release notes, playback entry choice, then Ponder onboarding', () => {
+    it('orders release notes then playback entry choice (no Ponder gate)', () => {
         expect(resolveStartupExperienceStep(readyState)).toBe('release-notes');
 
         expect(resolveStartupExperienceStep({
@@ -34,7 +33,7 @@ describe('startup experience gate', () => {
             ...readyState,
             hasSeenReleaseNotes: true,
             hasChosenPlaybackEntryView: true,
-        })).toBe('ponder');
+        })).toBeNull();
     });
 
     it('waits for each blocking surface to close before advancing', () => {
@@ -54,13 +53,12 @@ describe('startup experience gate', () => {
     it('does nothing once the sequence has finished for this release', () => {
         expect(resolveStartupExperienceStep({
             ...readyState,
-            hasSeenPonder: true,
             hasFinishedThisRelease: true,
         })).toBeNull();
     });
 
-    it('shows Ponder only once per install, while each release still gets its notes', () => {
-        const upgraded = { ...readyState, hasChosenPlaybackEntryView: true, hasSeenPonder: true };
+    it('still gives each release its notes even after the entry choice was answered', () => {
+        const upgraded = { ...readyState, hasChosenPlaybackEntryView: true };
         expect(resolveStartupExperienceStep(upgraded)).toBe('release-notes');
         expect(resolveStartupExperienceStep({ ...upgraded, hasSeenReleaseNotes: true })).toBeNull();
     });
@@ -76,7 +74,7 @@ describe('startup experience gate', () => {
         expect(resolveStartupExperienceStep(owed)).toBe('release-notes');
         expect(resolveStartupExperienceStep({ ...owed, hasSeenReleaseNotes: true })).toBe('playback-entry-view');
         // 答过旧版单页提问、这一版的流程也走完了的老安装：仍然问一次。
-        const answered = { ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true, hasSeenPonder: true, hasFinishedThisRelease: true };
+        const answered = { ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true, hasFinishedThisRelease: true };
         expect(resolveStartupExperienceStep(answered)).toBe('playback-entry-view');
         // 不是自动弹发版说明的那一版也问。
         expect(resolveStartupExperienceStep({ ...owed, isCurrentRelease: false, hasChosenPlaybackEntryView: true })).toBe('playback-entry-view');
@@ -91,7 +89,7 @@ describe('startup experience gate', () => {
         expect(resolveStartupExperienceStep(owed)).toBe('release-notes');
         expect(resolveStartupExperienceStep({ ...owed, hasSeenReleaseNotes: true })).toBe('playback-entry-view');
         expect(resolveStartupExperienceStep({ ...owed, isCurrentRelease: false, hasChosenPlaybackEntryView: true })).toBe('playback-entry-view');
-        const answered = { ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true, hasSeenPonder: true, hasFinishedThisRelease: true };
+        const answered = { ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true, hasFinishedThisRelease: true };
         expect(resolveStartupExperienceStep(answered)).toBe('playback-entry-view');
         expect(resolveStartupExperienceStep({ ...answered, isPlaybackEntryViewPromptOpen: true })).toBeNull();
         expect(resolveStartupExperienceStep({ ...answered, needsSourcesPrompt: false })).toBeNull();
@@ -99,9 +97,8 @@ describe('startup experience gate', () => {
     it('ends with the local folder access page, after everything else and outside the release', () => {
         const owed = { ...readyState, needsLocalFolderAccessPrompt: true };
         expect(resolveStartupExperienceStep(owed)).toBe('release-notes');
-        expect(resolveStartupExperienceStep({ ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true })).toBe('ponder');
         expect(resolveStartupExperienceStep({
-            ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true, hasSeenPonder: true,
+            ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true,
         })).toBe('local-folder-access');
         expect(resolveStartupExperienceStep({ ...owed, isCurrentRelease: false })).toBe('local-folder-access');
         expect(resolveStartupExperienceStep({ ...owed, isCurrentRelease: false, isPonderOnboardingOpen: true })).toBeNull();
@@ -111,7 +108,7 @@ describe('startup experience gate', () => {
         const owed = { ...readyState, needsQishuiRetiredPrompt: true };
         expect(resolveStartupExperienceStep(owed)).toBe('release-notes');
         expect(resolveStartupExperienceStep({
-            ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true, hasSeenPonder: true,
+            ...owed, hasSeenReleaseNotes: true, hasChosenPlaybackEntryView: true,
         })).toBe('qishui-retired');
         expect(resolveStartupExperienceStep({ ...owed, isCurrentRelease: false })).toBe('qishui-retired');
         expect(resolveStartupExperienceStep({ ...owed, isCurrentRelease: false, needsLocalFolderAccessPrompt: true })).toBe('local-folder-access');

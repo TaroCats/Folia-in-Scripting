@@ -22,6 +22,9 @@ import { pillProvider, pillSeenNext, rowStatus, type PillSeen } from './platform
 /** 名字展开着的时间。 */
 const LABEL_STAYS_MS = 1800;
 
+// 本地化构建：在线平台切换入口已移除，保留组件壳以不破坏 Grid3D 调用方。
+const onlineEntryHidden = (): boolean => true;
+
 type SwitcherPillProps = {
     /** 平台和它们的账号来自账户 controller。 */
     account: LibraryAccountController;
@@ -29,6 +32,8 @@ type SwitcherPillProps = {
 };
 
 const SwitcherPill: React.FC<SwitcherPillProps> = ({ account, onBackToPlayer }) => {
+    // 本地化构建：在线平台切换入口已移除，保留组件壳以不破坏 Grid3D 调用方。
+    if (onlineEntryHidden()) return null;
     const { t } = useTranslation();
     const { providers, activeProviderId } = useLibraryAccountProviders(account);
     const { isDaylight, theme } = useSettingsKitTheme();

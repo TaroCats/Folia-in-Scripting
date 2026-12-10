@@ -1,7 +1,6 @@
 import React from 'react';
-import { ChevronRight, CircleHelp, ExternalLink, Lightbulb, MessageCircle, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { ChevronRight, CircleHelp, ExternalLink, MessageCircle, Sparkles, Users, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { openPonderNavigation } from '../../../../services/ponder/pagePonderTarget';
 import { BUILD_KIND_TAGS, getBuildKind } from '../../../../utils/buildProvenance';
 import { PRIMARY_MODIFIER_LABEL } from '../../../../utils/platform';
 import { openDiscordInvite } from '../../../shared/discordCommunity';
@@ -109,13 +108,6 @@ const HelpPage: React.FC<HelpPageProps> = ({ onOpenReleaseNotes, onOpenAiHelp, o
                     title={t('help.releaseNotes')}
                     line={t('help.releaseNotesDescription')}
                     onClick={onOpenReleaseNotes}
-                />
-                <Tile
-                    testId="help-page-ponder"
-                    icon={Lightbulb}
-                    title={t('help.ponder')}
-                    line={t('help.ponderDescription')}
-                    onClick={openPonderNavigation}
                 />
             </div>
 

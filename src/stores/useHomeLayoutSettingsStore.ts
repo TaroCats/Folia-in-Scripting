@@ -70,12 +70,12 @@ export const useHomeLayoutSettingsStore = create<HomeLayoutSettingsState>((set, 
         });
     },
     homeLayoutStyle: readStoredHomeLayoutStyle(),
-    showHomeTabFolia: getStoredBoolean('show_home_tab_folia', true),
-    showHomeTabPlaylist: getStoredBoolean('show_home_tab_playlist', true),
-    showHomeTabRadio: getStoredBoolean('show_home_tab_radio', true),
-    showHomeTabAlbums: getStoredBoolean('show_home_tab_albums', true),
-    showHomeTabLocal: getStoredBoolean('show_home_tab_local', true),
-    showHomeTabExplore: getStoredBoolean('show_home_tab_explore', true),
+    showHomeTabFolia: getStoredBoolean('show_home_tab_folia', false),
+    showHomeTabPlaylist: getStoredBoolean('show_home_tab_playlist', false),
+    showHomeTabRadio: getStoredBoolean('show_home_tab_radio', false),
+    showHomeTabAlbums: getStoredBoolean('show_home_tab_albums', false),
+    showHomeTabLocal: getStoredBoolean('show_home_tab_local', false),
+    showHomeTabExplore: getStoredBoolean('show_home_tab_explore', false),
     handleSetHomeLayoutStyle: () => {
         if (typeof window !== 'undefined') {
             localStorage.setItem('home_layout_style', 'grid');

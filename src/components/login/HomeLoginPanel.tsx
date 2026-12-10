@@ -19,7 +19,11 @@ type HomeLoginPanelProps = {
     account: LibraryAccountController;
 };
 
+// 本地化构建：在线平台登录面板入口已移除，保留组件壳以不破坏调用方。
+const onlineEntryHidden = (): boolean => true;
+
 const HomeLoginPanel: React.FC<HomeLoginPanelProps> = ({ account }) => {
+    if (onlineEntryHidden()) return null;
     const { t } = useTranslation();
     const { isDaylight, theme } = useSettingsKitTheme();
     const reduced = useKitReducedMotion();

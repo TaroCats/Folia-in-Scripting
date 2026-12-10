@@ -16,12 +16,12 @@ const PONDER_SEEN_STORAGE_KEY = 'folia_ponder_seen';
 
 const readStoredVisibility = (): PonderHintVisibility => {
     try {
-        const saved = getStoredString(PONDER_HINT_VISIBILITY_STORAGE_KEY, 'unseen');
-        return isPonderHintVisibility(saved) ? saved : 'unseen';
+        const saved = getStoredString(PONDER_HINT_VISIBILITY_STORAGE_KEY, 'off');
+        return isPonderHintVisibility(saved) ? saved : 'off';
     } catch {
         // getStoredString 只挡 SSR，不挡隐私模式下 getItem 直接抛。
         // 这里必须自己兜住：读设置失败不该让整个 store 模块导入失败。
-        return 'unseen';
+        return 'off';
     }
 };
 
@@ -33,9 +33,10 @@ const readStoredVisibility = (): PonderHintVisibility => {
  */
 const readStoredTouchButton = (): boolean => {
     try {
-        return getStoredString(PONDER_TOUCH_BUTTON_STORAGE_KEY, 'on') !== 'off';
+        // 本地内置版（Scripting App WebView）默认不显示思索灯泡入口。
+        return getStoredString(PONDER_TOUCH_BUTTON_STORAGE_KEY, 'off') === 'on';
     } catch {
-        return true;
+        return false;
     }
 };
 

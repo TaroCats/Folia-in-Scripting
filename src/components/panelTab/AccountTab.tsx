@@ -7,7 +7,6 @@ import { useLibraryAccountProviders, useLibraryAccountSelector } from '../../lib
 import { canLogoutProvider } from '../../library/core/account/accountRules';
 import { omni } from '../../services/onlineMusic/omni';
 import { providerDisplayName } from '../../i18n/providerName';
-import { openLoginWindow } from '../login/loginWindowStore';
 import { PlatformMark } from '../login/PlatformMark';
 import { Select } from '../modal/settings/kit';
 import { useKitReducedMotion } from '../modal/settings/kit/motion';
@@ -53,7 +52,6 @@ const AccountTab: React.FC<AccountTabProps> = ({
     onAudioQualityChange,
     onSyncData,
     isSyncing,
-    onNavigateHome,
 }) => {
     const { t } = useTranslation();
     const reduced = useKitReducedMotion();
@@ -73,13 +71,6 @@ const AccountTab: React.FC<AccountTabProps> = ({
     const qualityNoticeKey = omni.audioQualityNoticeKey(activeProviderId);
 
     const handleLogout = () => accountController.logout(activeProviderId);
-    // The sign-in of the platform in use ran out: the account has left, and the row says so.
-    const ranOut = !activeUser && activeSummary?.error === 'auth-required';
-    // To the home page, with the sign-in window open there: on that platform when its sign-in ran out.
-    const signInOnHome = () => {
-        openLoginWindow(ranOut ? activeProviderId : null);
-        onNavigateHome();
-    };
 
     return (
         <div>
@@ -118,9 +109,7 @@ const AccountTab: React.FC<AccountTabProps> = ({
                     </PanelIconButton>
                 </div>
             ) : (
-                <PanelRow label={ranOut ? t('status.loginExpired') : t('account.guestMode')}>
-                    <PanelButton onClick={signInOnHome}>{t('account.loginOnHome')}</PanelButton>
-                </PanelRow>
+                <PanelRow label={t('account.guestMode')} />
             )}
 
             <GroupLine />

@@ -87,11 +87,15 @@ const DOCK_TOOLS: readonly BravaisHomeToolId[] = ['stage', 'search', 'settings',
 const APP_TOOLS: ReadonlySet<BravaisHomeToolId> = new Set(['player']);
 
 /** 把工具分成工具格里的（固定顺序）、「⋯」里本页签的、「⋯」里 app 级的（后两组保持原顺序）。 */
-export const splitHomeTools = (tools: readonly BravaisHomeTool[]) => ({
-    dock: DOCK_TOOLS.flatMap(id => tools.filter(tool => tool.id === id)),
-    page: tools.filter(tool => !DOCK_TOOLS.includes(tool.id) && !APP_TOOLS.has(tool.id)),
-    app: tools.filter(tool => APP_TOOLS.has(tool.id)),
-});
+export const splitHomeTools = (tools: readonly BravaisHomeTool[]) => {
+    // 本地化构建：在线搜索入口已移除，所有分组都不再收它。
+    const visible = tools.filter(tool => tool.id !== 'search');
+    return {
+        dock: DOCK_TOOLS.flatMap(id => visible.filter(tool => tool.id === id)),
+        page: visible.filter(tool => !DOCK_TOOLS.includes(tool.id) && !APP_TOOLS.has(tool.id)),
+        app: visible.filter(tool => APP_TOOLS.has(tool.id)),
+    };
+};
 
 const BravaisSeamHomeTools: React.FC<{
     home: BravaisHomeSeam;

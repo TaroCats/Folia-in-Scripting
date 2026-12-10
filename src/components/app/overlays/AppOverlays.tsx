@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import FloatingPlayerControls from '../../FloatingPlayerControls';
-import SearchWorkspace from '../search/SearchWorkspace';
 import DevDebugOverlay from '../../DevDebugOverlay';
 import MemoryMonitorWindow from '../../debug/MemoryMonitorWindow';
 import NowPlayingToast from './NowPlayingToast';
@@ -27,7 +26,7 @@ const AppOverlays: React.FC<AppOverlaysProps> = ({ model }) => {
     useBottomLayoutTracking();
     const isCompact = useBottomDockStore(state => state.layout === 'compact');
     const isPositioningCard = useNowPlayingCardLayoutStore(state => state.isPositioning);
-    const { searchOverlay, debugOverlay, memoryMonitor } = model;
+    const { debugOverlay, memoryMonitor } = model;
     // 模型里的 isNextUp 只算混音。普通曲末的倒计时每首歌翻两次，放在 App 里每翻一次整棵重渲染一遍，
     // 所以在这里读，合进卡片和胶囊拿到的 props；没在倒计时就原样传下去。
     const isTrackEndCountdownActive = useTrackEndCountdownStore(state => state.active);
@@ -54,8 +53,6 @@ const AppOverlays: React.FC<AppOverlaysProps> = ({ model }) => {
 
     return (
         <>
-            {searchOverlay && <SearchWorkspace {...searchOverlay} />}
-
             {debugOverlay && <DevDebugOverlay {...debugOverlay} />}
 
             {memoryMonitor && <MemoryMonitorWindow {...memoryMonitor} />}
