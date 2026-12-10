@@ -583,11 +583,11 @@ export default {
     "noMatch": "没有匹配的条目",
     "shortcuts": "直达",
     "wallHint": {
-      "guestTitle": "还没有连接在线平台",
-      "guestBody": "点信息条里的「{{connect}}」登录，你的歌单、电台和收藏的专辑会铺满这面墙。",
-      "guestBodyWithLocal": "点信息条里的「{{connect}}」登录，你的歌单、电台和收藏的专辑会铺满这面墙；也可以到「{{local}}」页签导入音乐文件夹。",
+      "guestTitle": "还没有配置Navidrome",
+      "guestBody": "点击设置按钮进入设置，在应用-连接与集成里进行配置",
+      "guestBodyWithLocal": "点击设置按钮进入设置，在应用-连接与集成里配置 Navidrome；也可以到「{{local}}」页签导入音乐文件夹。",
       "reloginTitle": "{{provider}} 的登录已过期",
-      "reloginBody": "点信息条里的「{{connect}}」重新登录，你的歌单会重新铺满这面墙。",
+      "reloginBody": "点击设置按钮进入设置，在应用-连接与集成里检查或更新 Navidrome 配置。",
       "localTitle": "还没有导入本地音乐",
       "localBody": "在信息条的「⋯」里选「{{action}}」，文件夹、专辑和歌手会铺满这面墙。"
     },

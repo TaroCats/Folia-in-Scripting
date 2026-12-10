@@ -183,6 +183,12 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
     throw new Error(`Could not resolve the commit name for ${commitHash}`);
   }
 
+  // 本地 WebView 打包模式：前端从本机 HttpServer 加载，不需要 code-split（那只会把一次本地读取
+  // 拆成几千次模块请求）。复用 FOLIA_NO_PWA 开关：本地构建本来就关 PWA，两个诉求是同一场景。
+  // 单入口 + codeSplitting:false 让 Rolldown 把所有动态 import 内联进一个主 JS chunk，
+  // lucide 的动态图标也不再各自成 1600 个小文件。Worker 是独立 bundle，不受影响。
+  const localBundle = process.env.FOLIA_NO_PWA === 'true';
+
   // 请求 AMLL 官方 API 时 UA 里的构建身份，见 dev/build/buildIdentity.mjs
   const buildRepo = resolveBuildRepo(process.env, () => execSync('git remote get-url origin', { stdio: ['ignore', 'pipe', 'ignore'] }).toString());
   const buildCommit = normalizeBuildCommit(commitHash);
@@ -220,14 +226,18 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
     },
     build: {
       rollupOptions: {
-        input: {
-          main: 'index.html',
-          stageClient: 'stage-client.html',
-          modExport: 'mod-export.html',
-        },
+        input: localBundle
+          ? { main: 'index.html' }
+          : {
+              main: 'index.html',
+              stageClient: 'stage-client.html',
+              modExport: 'mod-export.html',
+            },
         output: {
           // Rolldown ignores manualChunks once codeSplitting is set, so every manual split lives here.
-          codeSplitting: {
+          // 本地构建（FOLIA_NO_PWA=true）：关掉 code-split，所有动态 import 内联进一个主 chunk，
+          // 避免几千次本机模块请求；在线构建保留原分组（PWA precache 对单文件大小有限制）。
+          codeSplitting: localBundle ? false : {
             groups: [
               // three.js is a large dependency used only by the diorama 3D visualizer. Split it into its
               // own chunk so it doesn't bloat the main bundle past the PWA precache size limit (each file
