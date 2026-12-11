@@ -17,6 +17,7 @@ export const buildPlayerViewFlags = ({
     playbackRoute,
     hasHifiTrack,
     hasExternalSong,
+    hasScriptingSong,
 }: {
     currentView: string;
     disableHomeDynamicBackground: boolean;
@@ -34,6 +35,8 @@ export const buildPlayerViewFlags = ({
     hasHifiTrack: boolean;
     /** The song on screen plays in a provider's own player outside this app (external route). */
     hasExternalSong: boolean;
+    /** A song is loaded by the native scripting player (App is the transport source of truth). */
+    hasScriptingSong: boolean;
 }) => {
     const isPlayerView = currentView === 'player';
     return {
@@ -45,6 +48,9 @@ export const buildPlayerViewFlags = ({
         canToggleCurrentPlayback: !isNowPlayingControlDisabled && Boolean(
             audioSrc
             || (playbackRoute === 'hifi' && hasHifiTrack)
+            // Scripting route: the native App owns playback; a loaded song can always be toggled
+            // even though the Web <audio> src is intentionally empty on this route.
+            || (playbackRoute === 'scripting' && hasScriptingSong)
             // Not gated on the route: a song restored paused has no route of its own yet, and the
             // transport starts the provider's player when it is pressed.
             || hasExternalSong

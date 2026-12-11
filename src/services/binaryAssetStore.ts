@@ -1,9 +1,20 @@
 import { isBlob } from '../utils/blobGuards';
+import {
+  appCacheClear,
+  appCacheDelete,
+  appCacheGet,
+  appCachePut,
+  appCacheUsage,
+  isAppCacheRoute,
+} from './appCacheBridge';
 
 // src/services/binaryAssetStore.ts
 // Stores rebuildable binary assets outside IndexedDB and validates every payload at the storage boundary.
 
-type BinaryAssetBackend = 'opfs' | 'electron';
+type BinaryAssetBackend = 'opfs' | 'electron' | 'app';
+
+/** On the app route the binary lives in the app's cache store under a cover_ key. */
+const appAssetKey = (key: string): string => `cover_asset_${key}`;
 
 export interface BinaryAssetWriteResult {
   backend: BinaryAssetBackend;
@@ -80,6 +91,11 @@ const electronEntryToBlob = (entry: ElectronBinaryCacheEntry): Blob | null => {
 };
 
 export const readCoverAsset = async (key: string, mimeType?: string): Promise<Blob | null> => {
+  if (isAppCacheRoute()) {
+    const blob = await appCacheGet<Blob>(appAssetKey(key));
+    if (!isBlob(blob) || blob.size === 0) return null;
+    return blob.type ? blob : blob.slice(0, blob.size, mimeType || 'image/jpeg');
+  }
   if (hasElectronCoverBridge()) {
     const entry = await window.electron!.getCoverCache(key);
     const blob = electronEntryToBlob(entry);
@@ -110,6 +126,10 @@ export const writeCoverAsset = async (key: string, value: unknown): Promise<Bina
   const mimeType = value.type;
   const updatedAt = Date.now();
 
+  if (isAppCacheRoute()) {
+    await appCachePut(appAssetKey(key), value);
+    return { backend: 'app', mimeType, size: value.size, updatedAt };
+  }
   if (hasElectronCoverBridge()) {
     await window.electron!.saveCoverCache(key, await value.arrayBuffer(), mimeType);
     return { backend: 'electron', mimeType, size: value.size, updatedAt };
@@ -130,6 +150,10 @@ export const writeCoverAsset = async (key: string, value: unknown): Promise<Bina
 };
 
 export const removeCoverAsset = async (key: string): Promise<void> => {
+  if (isAppCacheRoute()) {
+    await appCacheDelete(appAssetKey(key));
+    return;
+  }
   if (hasElectronCoverBridge()) {
     await window.electron!.removeCoverCache(key);
     return;
@@ -140,6 +164,7 @@ export const removeCoverAsset = async (key: string): Promise<void> => {
 };
 
 export const getCoverAssetUsage = async (): Promise<number> => {
+  if (isAppCacheRoute()) return (await appCacheUsage()).cover;
   if (hasElectronCoverBridge() && typeof window.electron?.getCoverCacheUsage === 'function') {
     return window.electron.getCoverCacheUsage();
   }
@@ -158,6 +183,10 @@ export const getCoverAssetUsage = async (): Promise<number> => {
 };
 
 export const clearCoverAssets = async (): Promise<void> => {
+  if (isAppCacheRoute()) {
+    await appCacheClear('cover');
+    return;
+  }
   if (hasElectronCoverBridge() && typeof window.electron?.clearCoverCache === 'function') {
     await window.electron.clearCoverCache();
     return;

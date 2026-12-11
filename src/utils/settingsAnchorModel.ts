@@ -66,10 +66,9 @@ export const SETTINGS_ANCHOR_DEFINITIONS = {
     lyricApi: { section: 'integration' },
     stageMode: { section: 'integration' },
 
-    // pages/StoragePage, and the sync server on pages/IntegrationPage
-    cacheDetails: { section: 'storage' },
+    // pages/StoragePage (folder watch), and the sync server on pages/IntegrationPage.
+    // Cache anchors (cacheDetails / mediaCache) moved to the native Scripting app.
     localLibraryWatch: { section: 'storage' },
-    mediaCache: { section: 'storage' },
     r2Sync: { section: 'integration' },
 
     // pages/StoragePage (backup and import)

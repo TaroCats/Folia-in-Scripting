@@ -21,6 +21,7 @@ const input = (overrides: Partial<FlagInput> = {}): FlagInput => ({
     playbackRoute: 'web',
     hasHifiTrack: false,
     hasExternalSong: false,
+    hasScriptingSong: false,
     ...overrides,
 });
 
@@ -34,6 +35,11 @@ describe('canToggleCurrentPlayback', () => {
 
     it('is on for the current HiFi track though audioSrc is null', () => {
         expect(canToggle({ playbackRoute: 'hifi', hasHifiTrack: true, audioSrc: null })).toBe(true);
+    });
+
+    it('is on for the scripting route with a loaded song though audioSrc is null', () => {
+        expect(canToggle({ playbackRoute: 'scripting', hasScriptingSong: true, audioSrc: null })).toBe(true);
+        expect(canToggle({ playbackRoute: 'scripting', hasScriptingSong: false, audioSrc: null })).toBe(false);
     });
 
     it('is on for the external route and for a restored external song with no route yet', () => {

@@ -2,9 +2,6 @@ import React, { lazy, Suspense, useState, useEffect, useMemo, useRef, startTrans
 import { AnimatePresence, motion } from 'framer-motion';
 import type { MotionValue } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { getCacheUsageByCategory, clearCacheByCategory } from '../../services/db';
-import { forgetSettledDrumHits } from '../../services/analysis/drumHits';
-import { clearBalanceRuntime } from '../../services/volumeBalance/balanceRecords';
 import { DualTheme, StageStatus, StageSource, Theme, ThemeMode, type NowPlayingConnectionStatus, type ReplayGainMode } from '../../types';
 import VisPlayground from '../visualizer/window/VisPlayground';
 import { useVisualizerTunings } from '../visualizer/useVisualizerTunings';
@@ -22,7 +19,7 @@ import { kitMotionTokens, useKitReducedMotion } from './settings/kit/motion';
 import { parseNumberText } from './settings/kit/numberText';
 import { SETTINGS_PAGES, SETTINGS_PAGE_OPTIONS } from './settings/pages';
 import HelpPage from './settings/pages/HelpPage';
-import { SettingsPageContext, type CacheCategory, type SettingsPageContextValue } from './settings/pages/settingsPageContext';
+import { SettingsPageContext, type SettingsPageContextValue } from './settings/pages/settingsPageContext';
 import { AiHelpPromptModal } from './AiHelpPromptModal';
 import ReleaseNotesDialog from './ReleaseNotesDialog';
 import meowImageUrl from '../../../build/miao.png';
@@ -377,18 +374,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         landOn(initialAnchor.rowId ?? initialAnchor.id, initialAnchor.id);
     }, [initialAnchor]);
 
-    // Cache State
-    const [cacheSizes, setCacheSizes] = useState({
-        playlist: '0 B',
-        lyrics: '0 B',
-        cover: '0 B',
-        media: '0 B',
-        analysis: '0 B',
-        volumeBalance: '0 B'
-    });
-    const [mediaCount, setMediaCount] = useState(0);
-    const [isCleaning, setIsCleaning] = useState<CacheCategory | null>(null);
-
     // Electron Settings State
     // Seeded synchronously so a remembered desktop/mods section has its title on the first frame; the effect below still confirms it.
     const [isElectron, setIsElectron] = useState(hasElectronBridge);
@@ -423,9 +408,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     const [electronSaveStatus, setElectronSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
     const [updateStatus, setUpdateStatus] = useState<ElectronUpdateStatus | null>(null);
     const [discordPresenceStatus, setDiscordPresenceStatus] = useState<ElectronDiscordPresenceStatus | null>(null);
-    const [cacheDirectory, setCacheDirectory] = useState<string>('');
-    const [cacheDirectoryIsDefault, setCacheDirectoryIsDefault] = useState(true);
-    const [cacheDirectoryStatus, setCacheDirectoryStatus] = useState<'idle' | 'choosing'>('idle');
     const isElectronRuntime = typeof window !== 'undefined' && Boolean(window.electron);
     const savedAiApiKey = savedElectronAiCredentials.AI_PROVIDER === 'openai'
         ? savedElectronAiCredentials.OPENAI_API_KEY
@@ -455,12 +437,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
         setIsElectron(true);
         void Promise.allSettled([
             electron.getSettings(),
-            electron.getCacheDirectory(),
             electron.getUpdateStatus?.(),
             electron.getDiscordPresenceStatus?.(),
-        ]).then(([settingsAnswer, cacheDirectoryAnswer, updateAnswer, discordAnswer]) => {
+        ]).then(([settingsAnswer, updateAnswer, discordAnswer]) => {
             const settings = settingsAnswer.status === 'fulfilled' ? settingsAnswer.value : null;
-            const cacheDirectoryResult: ElectronCacheDirectoryResult | null = cacheDirectoryAnswer.status === 'fulfilled' ? cacheDirectoryAnswer.value : null;
             startTransition(() => {
                 if (settings) {
                     const { AI_API_KEYS_CONFIGURED: configuredKeys, OPENAI_API_KEY_ENDPOINT: openaiKeyEndpoint, ...rest } = settings;
@@ -477,10 +457,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     });
                 }
                 setElectronSettingsLoaded(true);
-                if (cacheDirectoryResult?.path) {
-                    setCacheDirectory(cacheDirectoryResult.path);
-                    setCacheDirectoryIsDefault(cacheDirectoryResult.isDefault);
-                }
                 if (electron.getUpdateStatus && updateAnswer.status === 'fulfilled') {
                     setUpdateStatus(updateAnswer.value as ElectronUpdateStatus);
                 }
@@ -695,65 +671,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     const handleOpenChinaDownload = () => openOutsideLink(QUARK_DOWNLOAD_URL);
     const handleOpenBaiduDownload = () => openOutsideLink(BAIDU_DOWNLOAD_URL);
 
-    const formatBytes = (bytes: number) => {
-        if (bytes === 0) return '0 B';
-        const k = 1024;
-        const sizes = ['B', 'KB', 'MB', 'GB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
-
-    const applyCacheUsage = (usage: Awaited<ReturnType<typeof getCacheUsageByCategory>>) => {
-        setCacheSizes({
-            playlist: formatBytes(usage.playlist),
-            lyrics: formatBytes(usage.lyrics),
-            cover: formatBytes(usage.cover),
-            media: formatBytes(usage.media),
-            analysis: formatBytes(usage.analysis),
-            volumeBalance: formatBytes(usage.volumeBalance)
-        });
-        setMediaCount(usage.mediaCount);
-    };
-
-    const fetchCacheUsage = async () => {
-        applyCacheUsage(await getCacheUsageByCategory());
-    };
-
-    useEffect(() => {
-        if (activeTab === 'options') {
-            // Like the answers above, it lands while the window is opening.
-            void getCacheUsageByCategory().then(usage => startTransition(() => applyCacheUsage(usage)));
-        }
-    }, [activeTab]);
-
-    const handleClear = async (category: CacheCategory) => {
-        setIsCleaning(category);
-        // 智能平衡's readings held in memory go with its stored ones, or they would be written back. First, so
-        // a write already sent lands before the clear and none is sent after it.
-        if (category === 'volumeBalance') clearBalanceRuntime();
-        await clearCacheByCategory(category);
-        // The drum hits' memory of which tracks are stored goes with the stored analyses.
-        if (category === 'analysis') forgetSettledDrumHits();
-        await fetchCacheUsage();
-        setIsCleaning(null);
-    };
-
-    const handleChooseCacheDirectory = async () => {
-        if (!(window as any).electron) {
-            return;
-        }
-
-        setCacheDirectoryStatus('choosing');
-        try {
-            const result = await (window as any).electron.chooseCacheDirectory();
-            if (result?.path) {
-                setCacheDirectory(result.path);
-                setCacheDirectoryIsDefault(result.isDefault);
-            }
-        } finally {
-            setCacheDirectoryStatus('idle');
-        }
-    };
+    // Cache management (usage/clear/toggle/limit) moved into the native Scripting app's settings
+    // sheet. The web build still owns the bytes through db/asset services, driven via the cache
+    // bridge in services/scriptingCacheBridge.ts, but no longer renders a cache settings UI.
 
     // const isDaylight = theme?.name === 'Daylight Default'; // Deprecated, passed as prop
     const overlayBackground = isDaylight ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.5)';
@@ -991,16 +911,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     stageStatus,
                 },
             },
-            storage: {
-                cacheDirectory,
-                cacheDirectoryIsDefault,
-                cacheDirectoryStatus,
-                cacheSizes,
-                isCleaning,
-                mediaCount,
-                onChooseCacheDirectory: handleChooseCacheDirectory,
-                onClear: handleClear,
-            },
+            // Cache management is driven by the native app through services/scriptingCacheBridge.
+            storage: {},
             desktop: {
                 model: {
                     canDownloadUpdate,

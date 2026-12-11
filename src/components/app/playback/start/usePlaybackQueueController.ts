@@ -25,6 +25,7 @@ import type { NavidromeSong } from '../../../../types/navidrome';
 import type { FoliaPlaylistSummary } from '../../../../types/foliaPlaylist';
 import {
     getOnlineProviderIdForSong,
+    getPlaybackSourceRef,
     getPlaybackSongKey,
     isLocalPlaybackSong,
     isNavidromePlaybackSong,
@@ -67,6 +68,7 @@ import { playbackFade } from '../../../../services/playbackFade';
 import { getProviderSongMetadata } from '../../../../services/onlineMusic/songMetadata';
 import { setStatusMessage as setStatusMsg, beginStatusLoading, completeStatusLoading, failStatusLoading, cancelStatusLoading, reviseStatusLoading, withStatusLoadingResult } from '../../../../stores/useStatusMessageStore';
 import { setAudioSrc, setCachedCoverUrl, setCurrentLineIndex, setCurrentSong, setDuration, setIsFmMode, setPlayQueue, setPlayerState, startLoadingToPlay, usePlaybackStore } from '../../../../stores/usePlaybackStore';
+import { isAppQueueOwned, isScriptingRoute, scriptingQueuePlayById, scriptingQueueTransport } from '../../../../services/scriptingNativePlayer';
 import { askedSongKeyRef, askForSong, keepSongsOfProvidersStanding, playsDroppedSoFar, providerDropsSoFar, providerPlaysDroppedSoFar, showSong, startOfAskedSong, startPlay, withdrawAsk } from '../currentSong';
 import { personalFmEndingsSoFar } from '../personalFmEndings';
 import { loadOnlineSongAudio } from '../source/songAudioSource';
@@ -509,6 +511,28 @@ export function usePlaybackQueueController({
         isFmCall: boolean = false,
         options: PlaybackNavigationOptions = {}
     ) => {
+        // App-owned queue: the Web route cannot resolve/load the stream on its own. The native
+        // audio bridge deliberately short-circuits `load` while `isAppQueueOwned()` is true, so a
+        // tap on a non-current row (Lattice poster, queue row, album / playlist / search result)
+        // would otherwise update the page's store while AVPlayer keeps sounding the old song.
+        //
+        // Send the song's STABLE IDENTITY, never a list position. The page's list can be any
+        // Navidrome view (an album, a playlist, a search) whose indices do not line up with the
+        // app-owned queue - sending an index made the app play a different song from the one the
+        // user tapped. The app resolves the id inside its own queue (fetching the song by id if
+        // needed), drives AVPlayer and re-pushes the mirrored queue so both sides agree.
+        //
+        // This runs before every Web-only hook (beforePlay, FM, audioSrc/blob) so none of them
+        // fire for a play the app owns. Note: isScriptingRoute also requires the route to be live.
+        if (isScriptingRoute() && isAppQueueOwned()) {
+            const sourceRef = getPlaybackSourceRef(requestedSong);
+            // Only short-circuit when the command was actually delivered. An app-initiated row
+            // select (lock screen / queue sheet -> playSongAt) is flagged appInitiatedQueueCall,
+            // for which scriptingQueuePlayById returns false on purpose: let that path fall
+            // through to the normal Web logic instead of swallowing it.
+            if (sourceRef.kind === 'navidrome' && scriptingQueuePlayById(sourceRef.mediaId)) return;
+        }
+
         // Extension layers (Folium `playback.beforePlay`) may cancel or redirect this play.
         // Without an installed hook this is skipped entirely, so the common path stays synchronous.
         // The hook is async, so a later playSong may finish its hook first; this call then drops
@@ -1329,6 +1353,12 @@ export function usePlaybackQueueController({
 
     const handleNextTrack = useCallback(async (options?: NextTrackOptions) => {
         if (isNowPlayingStageActive) return;
+        // App-owned queue: AVPlayer resolves and loads the next song. Advancing the page's
+        // mirrored queue here races the app push and, with no load command, leaves the old track sounding.
+        if (isScriptingRoute() && isAppQueueOwned()) {
+            scriptingQueueTransport('next');
+            return;
+        }
         // The FM top-up below waits for the radio: a whole-queue write during that wait has ended FM.
         const queueWritesAtStart = wholeQueueWritesSoFar();
 
@@ -1465,6 +1495,10 @@ export function usePlaybackQueueController({
 
     const handlePrevTrack = useCallback(() => {
         if (isNowPlayingStageActive) return;
+        if (isScriptingRoute() && isAppQueueOwned()) {
+            scriptingQueueTransport('prev');
+            return;
+        }
         if (!currentSong || playQueue.length === 0) return;
 
         // Same as handleNextTrack, and more visibly wrong without it: stepping back from the track

@@ -35,7 +35,13 @@ export default function LatticePlaybackControls({
     const { t } = useTranslation();
     // Subscribed here rather than threaded through every poster: only this card reads transport state.
     const { currentSong, playerState, currentTime, playbackDuration, canTogglePlayback } = useLatticeTransport();
-    const isCurrentSong = Boolean(
+    // Use the wall's own "now" mark as the primary signal: buildLatticeTiles derives
+    // `section: 'now'` from queueIndexOf(queue, currentSong), i.e. the very same current song the
+    // poster's highlight and its NOW badge show. A bare key re-comparison here can disagree with
+    // that mark (duplicate queue keys, display-vs-queue song objects), which made the current
+    // song's button fall through to onPlay instead of toggling. Keep the key check as a fallback
+    // for walls whose tiles are not sectioned by the playhead (e.g. explore entries).
+    const isCurrentSong = tile.section === 'now' || Boolean(
         currentSong && getPlaybackSongKey(currentSong) === getPlaybackSongKey(tile.song),
     );
     const canControlCurrent = isCurrentSong && canTogglePlayback;

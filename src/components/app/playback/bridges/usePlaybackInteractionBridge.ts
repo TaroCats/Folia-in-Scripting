@@ -20,7 +20,7 @@ import { errorFields } from '../../../../utils/errorText';
 import { hifiTransport, isHifiRoute } from '../../../../services/hifi/hifiPlayback';
 import { seekHifiRoute } from '../../../hifi/hifiRouteTransport';
 import { isExternalPaused, isExternalRoute, seekExternalPlayback } from '../../../../services/onlineMusic/externalPlayback';
-import { seekScriptingPlayback } from '../../../../services/scriptingNativePlayer';
+import { isScriptingRoute, seekScriptingPlayback } from '../../../../services/scriptingNativePlayer';
 
 // src/components/app/playback/bridges/usePlaybackInteractionBridge.ts
 
@@ -144,6 +144,18 @@ export function usePlaybackInteractionBridge({
         }
 
         if (activePlaybackContext === 'stage' && stageActiveEntryKind === 'lyrics' && !audioSrc) {
+            if (playerState === PlayerState.PLAYING) {
+                pausePlayback();
+            } else {
+                startPlaybackFromInteraction();
+            }
+            return;
+        }
+
+        // Native AVPlayer sounds this song. The idle <audio> element has no source, so its
+        // paused flag is meaningless here: read the state the app last pushed into the store.
+        // The button follows the app's state; this branch only decides which command to send.
+        if (isScriptingRoute()) {
             if (playerState === PlayerState.PLAYING) {
                 pausePlayback();
             } else {
@@ -287,7 +299,7 @@ export function usePlaybackInteractionBridge({
                 case 'Space':
                     // On the HiFi route `audioSrc` is null: mpv has the song. The external player
                     // is the same: no source, but it does sound the song.
-                    if (currentSong && (audioSrc || isHifiRoute() || isExternalRoute() || isNowPlayingStageActive || (activePlaybackContext === 'stage' && stageActiveEntryKind === 'lyrics'))) {
+                    if (currentSong && (audioSrc || isScriptingRoute() || isHifiRoute() || isExternalRoute() || isNowPlayingStageActive || (activePlaybackContext === 'stage' && stageActiveEntryKind === 'lyrics'))) {
                         event.preventDefault();
                         if (isNowPlayingStageActive) {
                             return;

@@ -16,7 +16,7 @@ interface StoredCoverDescriptor extends BinaryAssetWriteResult { }
 const isStoredCoverDescriptor = (value: unknown): value is StoredCoverDescriptor => {
     if (!value || typeof value !== 'object') return false;
     const candidate = value as Partial<StoredCoverDescriptor>;
-    return (candidate.backend === 'opfs' || candidate.backend === 'electron')
+    return (candidate.backend === 'opfs' || candidate.backend === 'electron' || candidate.backend === 'app')
         && typeof candidate.mimeType === 'string'
         && typeof candidate.size === 'number'
         && typeof candidate.updatedAt === 'number';

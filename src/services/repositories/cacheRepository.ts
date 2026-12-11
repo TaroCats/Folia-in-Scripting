@@ -1,4 +1,13 @@
 import type { Table } from 'dexie';
+import {
+  appCacheClear,
+  appCacheDelete,
+  appCacheGet,
+  appCacheKeys,
+  appCachePut,
+  appCacheUsage,
+  isAppCacheRoute,
+} from '../appCacheBridge';
 import { isBeatGridKey, isDrumHitsKey, isVocalEnvelopeKey } from '../analysis/beatGridKeys';
 import {
   appDatabase,
@@ -61,10 +70,15 @@ const movedOutOfApiCache = (key: string): boolean =>
 const getTable = (name: CacheTableName): Table<StoredCacheEntry, string> => appDatabase.table(name);
 
 export const putCacheEntry = async (key: string, data: unknown): Promise<void> => {
+  if (isAppCacheRoute()) {
+    await appCachePut(key, data);
+    return;
+  }
   await getTable(getCacheTableName(key)).put({ key, data, timestamp: Date.now() });
 };
 
 export const readCacheEntry = async <T>(key: string): Promise<T | null> => {
+  if (isAppCacheRoute()) return appCacheGet<T>(key);
   const tableName = getCacheTableName(key);
   const entry = await getTable(tableName).get(key);
   if (entry) return entry.data as T;
@@ -105,6 +119,19 @@ export const readCacheEntriesByKey = async <T>(
   predicate: (key: string) => boolean,
   tableNames: CacheTableName[] = CACHE_TABLE_NAMES,
 ): Promise<Array<{ key: string; data: T; timestamp: number }>> => {
+  if (isAppCacheRoute()) {
+    const keys = (await appCacheKeys([])).filter(predicate);
+    const rows = await Promise.all(keys.map(async key => ({
+      key,
+      data: await appCacheGet<T>(key),
+      timestamp: 0,
+    })));
+    return rows.filter(row => row.data != null).map(row => ({
+      key: row.key,
+      data: row.data as T,
+      timestamp: row.timestamp,
+    }));
+  }
   const perTable = await Promise.all(tableNames.map(async name => {
     const table = getTable(name);
     const keys = (await table.toCollection().primaryKeys()).map(String).filter(predicate);
@@ -128,6 +155,7 @@ export const readCacheEntriesByKey = async <T>(
 };
 
 export const getCacheKeysByPrefix = async (prefixes: string[]): Promise<string[]> => {
+  if (isAppCacheRoute()) return appCacheKeys(prefixes);
   if (prefixes.length === 0) return [];
   const entries = await Promise.all(CACHE_TABLE_NAMES.map(name => getTable(name).toCollection().primaryKeys()));
   return Array.from(new Set(entries.flat().map(String).filter(key => prefixes.some(prefix => key.startsWith(prefix)))));
@@ -135,6 +163,10 @@ export const getCacheKeysByPrefix = async (prefixes: string[]): Promise<string[]
 
 export const removeCacheEntries = async (keys: string[]): Promise<void> => {
   if (keys.length === 0) return;
+  if (isAppCacheRoute()) {
+    await Promise.all(keys.map(key => appCacheDelete(key)));
+    return;
+  }
   await appDatabase.transaction('rw', CACHE_TABLE_NAMES, async () => {
     await Promise.all(CACHE_TABLE_NAMES.map(name => getTable(name).bulkDelete(keys)));
   });
@@ -145,6 +177,10 @@ export const removeCacheEntriesByPrefix = async (prefixes: string[]): Promise<vo
 };
 
 export const removeCacheEntry = async (key: string): Promise<void> => {
+  if (isAppCacheRoute()) {
+    await appCacheDelete(key);
+    return;
+  }
   await getTable(getCacheTableName(key)).delete(key);
 };
 
@@ -159,6 +195,11 @@ export const clearCacheTables = async (preserveKeys: string[] = []): Promise<voi
     LOCAL_LIBRARY_BOOTSTRAP_MARKER_KEY,
     LOCAL_LIBRARY_ARTIST_SPLIT_MARKER_KEY,
   ]);
+  if (isAppCacheRoute()) {
+    const keys = (await appCacheKeys([])).filter(key => !preserved.has(key) && !isUserPlaylistKey(key));
+    await Promise.all(keys.map(key => appCacheDelete(key)));
+    return;
+  }
   await appDatabase.transaction('rw', CACHE_TABLE_NAMES, async () => {
     await Promise.all(CACHE_TABLE_NAMES.map(async name => {
       const table = getTable(name);
@@ -196,6 +237,7 @@ const countCacheUsageOffThread = (): Promise<CacheUsage> | null => {
 };
 
 export const getBrowserCacheUsageByCategory = async (): Promise<CacheUsage> => {
+  if (isAppCacheRoute()) return appCacheUsage();
   const offThread = countCacheUsageOffThread();
   if (offThread) {
     try {
@@ -211,6 +253,10 @@ export const getBrowserCacheUsageByCategory = async (): Promise<CacheUsage> => {
 };
 
 export const clearBrowserCacheByCategory = async (category: CacheCategory): Promise<void> => {
+  if (isAppCacheRoute()) {
+    await appCacheClear(category);
+    return;
+  }
   await appDatabase.transaction('rw', CACHE_TABLE_NAMES, async () => {
     await Promise.all(CACHE_TABLE_NAMES.map(async name => {
       const table = getTable(name);

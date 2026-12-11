@@ -8,7 +8,7 @@
 import { MediaShim } from './mediaShim';
 import { currentTime } from '../stores/motionSignals';
 import { PlayerState } from '../types';
-import { setPlayerState, usePlaybackStore } from '../stores/usePlaybackStore';
+import { setDuration, setPlayerState, usePlaybackStore } from '../stores/usePlaybackStore';
 import type { SongResult } from '../types';
 import { getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { getSongAlbumLabel, getSongArtistLabel, getSongCoverUrl } from './onlineMusic/songMetadata';
@@ -85,6 +85,12 @@ export const scriptingMediaShim = new MediaShim('scripting:', () => readClock())
 let clockBase = 0;
 let clockAt = 0;
 let clockPlaying = false;
+/**
+ * After a user seek AVPlayer keeps reporting the pre-seek position for a short while (network
+ * streams seek asynchronously). Ignore those stale state snapshots so the bar does not jump back.
+ */
+let seekGuardUntil = 0;
+let seekTarget = 0;
 let installed = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 let lastTrackId = '';
@@ -95,8 +101,38 @@ let lastEndedTrackId = '';
  * the page renders queue/current song/lyrics from the mirror and stops pushing its stale queue back.
  */
 let appQueueOwned = false;
+/**
+ * The app pushes a queue at boot with currentIndex = -1 on purpose: nothing is selected, so the
+ * page must still be allowed to preload its remembered song. Only once a row is selected has the
+ * app actually issued a native `load`, and the page must stop loading the same song a second time.
+ */
+let appQueueHasCurrent = false;
 let lastAppliedQueueKey = '';
 let lastLyricsSongKey = '';
+/** Current track length from the app-owned queue, used when AVPlayer has not resolved duration yet. */
+let appQueueDuration = 0;
+/**
+ * play()/pause() are asynchronous on AVPlayer's side: the app echoes a state snapshot at command
+ * time, which can still hold the OLD timeControlStatus, and onTimeControlStatusChanged (plus the
+ * 500 ms poll) follow with the truth. Ignore an opposing snapshot briefly so the button never
+ * flickers back, then let the real app state win. Mirrors seekGuardUntil above.
+ */
+let transportGuardUntil = 0;
+let transportExpectPlaying = false;
+
+/**
+ * Queue.playAt pushes a bare Navidrome id (e.g. "123") as `trackId`, while the page identifies a
+ * song by getPlaybackSongKey (`navidrome:123`). Normalise both to ONE key: otherwise every 500 ms
+ * state push looks like a track change, resetting the clock / duration on every tick.
+ */
+function canonicalNativeTrackId(raw: string): string {
+  if (!raw) return raw;
+  if (appQueueOwned && raw.indexOf(':') < 0) return `navidrome:${raw}`;
+  return raw;
+}
+
+/** True once the app has selected a row and loaded it (page must not load that song again). */
+export const isAppQueueOwned = (): boolean => appQueueOwned && appQueueHasCurrent;
 
 function readClock(): number {
   if (!clockPlaying) return clockBase;
@@ -173,6 +209,10 @@ export function scriptingTransport(
   value?: number,
 ): boolean {
   if (!isScriptingRoute()) return false;
+  if (command === 'play' || command === 'pause') {
+    transportExpectPlaying = command === 'play';
+    transportGuardUntil = Date.now() + 700;
+  }
   return post({ cmd: command, ...(value === undefined ? {} : {
     ...(command === 'seek' ? { position: value } : {}),
     ...(command === 'rate' ? { rate: value } : {}),
@@ -180,11 +220,59 @@ export function scriptingTransport(
   }) });
 }
 
+/** Set while the app invokes our registered queue control (lock-screen / end-of-song skip). */
+let appInitiatedQueueCall = false;
+
+/**
+ * Web UI skip buttons. Once the app owns the queue the page no longer resolves or loads the next
+ * source itself, so the skip must be handed to the controller that actually drives AVPlayer.
+ */
+export function scriptingQueueTransport(direction: 'next' | 'prev'): boolean {
+  // Never bounce an app-initiated skip back into the app: that would advance two tracks or loop.
+  if (appInitiatedQueueCall) return false;
+  if (!isScriptingRoute() || !isAppQueueOwned()) return false;
+  return post({ cmd: direction });
+}
+
+/**
+ * Play a row of the app-owned queue by index (e.g. tapping a Lattice poster of a song that is
+ * not the current one). The Web route cannot resolve or load the stream on its own once the app
+ * owns the queue: `usePlaybackAudioBridge` deliberately short-circuits native `load` while
+ * `isAppQueueOwned()` is true. Hand the index to the app controller, which resolves the source,
+ * drives AVPlayer and re-pushes the mirrored queue/current index so every UI agrees.
+ */
+export function scriptingQueuePlayIndex(index: number): boolean {
+  // Never bounce an app-initiated row select back into the app (double advance / loop).
+  if (appInitiatedQueueCall) return false;
+  if (!isScriptingRoute() || !isAppQueueOwned()) return false;
+  if (!Number.isFinite(index) || index < 0) return false;
+  return post({ cmd: 'playIndex', index });
+}
+
+/**
+ * Play a Navidrome song by its stable media id. This is the primary way the page asks the app to
+ * play a song: the page knows only the song's identity, never a queue position, because its own
+ * list (album / playlist / search / favorites) can be a different view from the app-owned queue.
+ * The app resolves the id inside its own queue, drives AVPlayer and re-pushes the mirrored queue.
+ */
+export function scriptingQueuePlayById(id: string): boolean {
+  // Never bounce an app-initiated row select back into the app (double advance / loop).
+  if (appInitiatedQueueCall) return false;
+  if (!isScriptingRoute() || !isAppQueueOwned()) return false;
+  if (!id) return false;
+  return post({ cmd: 'playById', id });
+}
+
 /** Returns true when the seek was handed to the native engine. */
 export function seekScriptingPlayback(time: number): boolean {
   if (!isScriptingRoute()) return false;
+  const now = Date.now();
   clockBase = time;
-  clockAt = Date.now();
+  clockAt = now;
+  seekTarget = time;
+  // One app poll (500 ms) plus transport delay: trust our local clock until AVPlayer
+  // actually applies the seek and its next state snapshot matches the target again.
+  seekGuardUntil = now + 900;
   scriptingMediaShim.markSeeked();
   currentTime.set(time);
   return scriptingTransport('seek', time);
@@ -251,6 +339,8 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
   if (!Array.isArray(tracks) || tracks.length === 0) {
     // The app handed the queue back to the page (Navidrome switched off).
     appQueueOwned = false;
+    appQueueHasCurrent = false;
+    appQueueDuration = 0;
     lastAppliedQueueKey = '';
     lastLyricsSongKey = '';
     return;
@@ -261,7 +351,9 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
   const currentIndex = Number.isFinite(rawIndex)
     ? Math.max(0, Math.min(tracks.length - 1, Math.trunc(rawIndex)))
     : -1;
+  appQueueHasCurrent = currentIndex >= 0;
   const currentTrack = currentIndex >= 0 ? tracks[currentIndex] : null;
+  appQueueDuration = currentTrack ? parseQueueDurationSeconds(currentTrack.duration) : 0;
   const coverUrl = currentTrack ? (currentTrack.coverArtUrl || currentTrack.artwork || '') : '';
 
   const store = usePlaybackStore.getState();
@@ -327,41 +419,74 @@ function handleState(payload: NativeStatePayload): void {
   const position = Number.isFinite(payload.position) ? Number(payload.position) as number : 0;
   const duration = Number.isFinite(payload.duration) ? Number(payload.duration) as number : 0;
   const playing = payload.playing === true;
-  const trackId = payload.trackId ?? lastTrackId;
+  const trackId = canonicalNativeTrackId(payload.trackId ?? lastTrackId);
+  const event = payload.event;
 
-  if (payload.event === 'error') {
+  if (event === 'error') {
     console.warn('[ScriptingNative]', payload.message ?? 'playback error');
     return;
   }
 
-  if (payload.event === 'loaded' || payload.event === 'ready') {
-    scriptingMediaShim.beginTrack(trackId);
-    if (duration > 0) scriptingMediaShim.setDuration(duration);
-  }
-
-  if (duration > 0) scriptingMediaShim.setDuration(duration);
-
-  // A seek or a track change produces a jump; anything else is ordinary progress.
-  if (Math.abs(position - clockBase) > 2 || (trackId && trackId !== lastTrackId)) {
-    clockBase = position;
-    clockAt = Date.now();
-    scriptingMediaShim.markSeeked();
-  } else {
-    clockBase = position;
-    clockAt = Date.now();
-  }
+  const trackChanged = !!trackId && trackId !== lastTrackId;
   lastTrackId = trackId;
 
-  if (playing !== clockPlaying) {
-    clockPlaying = playing;
-    if (playing) scriptingMediaShim.markPlaying();
-    else scriptingMediaShim.markPaused();
-    setPlayerState(playing ? PlayerState.PLAYING : PlayerState.PAUSED);
+  if (event === 'loaded' || event === 'ready') {
+    scriptingMediaShim.beginTrack(trackId);
+  }
+  // The idle <audio> element never fires loadedmetadata on the native route, so App.tsx's
+  // setDuration() hook never runs and the progress bar's total stays 00:00. Mirror the length
+  // into the store the UI actually reads, falling back to the queue's Navidrome duration while
+  // AVPlayer is still resolving the stream's own duration.
+  const shownDuration = duration > 0 ? duration : appQueueDuration;
+  if (shownDuration > 0) {
+    scriptingMediaShim.setDuration(shownDuration);
+    if (usePlaybackStore.getState().duration !== shownDuration) setDuration(shownDuration);
   }
 
-  if (payload.event === 'ended') {
+  // `at` is the app's SEND timestamp. Anchoring on our receive time (Date.now()) rebases the
+  // clock on every 500 ms push, so the progress bar keeps jumping backwards by the transport
+  // delay. Reject stale / EMPTY_STATE timestamps so one bad value cannot extrapolate into a
+  // huge phantom position.
+  const now = Date.now();
+  const reportedAt = Number.isFinite(payload.at) ? Number(payload.at) : 0;
+  const clockTime = reportedAt > 0 && reportedAt <= now && now - reportedAt < 2000 ? reportedAt : now;
+
+  if (trackChanged) {
+    // A new source starts from its own position; never inherit the previous track's tail.
+    clockBase = position;
+    clockAt = clockTime;
+    seekGuardUntil = 0;
+    // A command window from the previous song must not swallow this song's first real state.
+    transportGuardUntil = 0;
+    scriptingMediaShim.markSeeked();
+  } else if (now < seekGuardUntil && Math.abs(position - seekTarget) > 1.5) {
+    // Stale snapshot emitted before AVPlayer applied our seek - trust the local clock.
+  } else {
+    const jumped = Math.abs(position - clockBase) > 5;
+    clockBase = position;
+    clockAt = clockTime;
+    if (jumped) scriptingMediaShim.markSeeked();
+  }
+
+  if (playing !== clockPlaying) {
+    // Inside the command window an opposing snapshot is the app sampling AVPlayer before
+    // play()/pause() actually took effect. Leave the button on the last real state and wait for
+    // onTimeControlStatusChanged / the 500 ms poll to deliver the truth.
+    if (now < transportGuardUntil && playing !== transportExpectPlaying) {
+      console.debug('[ScriptingNative] ignored pre-settle transport snapshot', { playing, expected: transportExpectPlaying });
+    } else {
+      transportGuardUntil = 0;
+      clockPlaying = playing;
+      if (playing) scriptingMediaShim.markPlaying();
+      else scriptingMediaShim.markPaused();
+      setPlayerState(playing ? PlayerState.PLAYING : PlayerState.PAUSED);
+    }
+  }
+
+  if (event === 'ended') {
     scriptingMediaShim.markEnded();
     clockPlaying = false;
+    transportGuardUntil = 0;
     setPlayerState(PlayerState.PAUSED);
     // AVPlayer can fire `ended` twice for one item (e.g. a seek near the tail). Advance once per track.
     const alreadyAdvanced = !!trackId && trackId === lastEndedTrackId;
@@ -439,10 +564,16 @@ export function registerScriptingQueueControl(getHandlers: () => ScriptingQueueH
   getQueueHandlers = getHandlers;
   if (queueControlInstalled) return () => {};
   queueControlInstalled = true;
+  // Mark app-originated calls so a handler that routes Web UI skips to the app does not bounce
+  // this very command back (double advance / infinite loop).
+  const withAppQueueCall = <T>(run: () => T): T => {
+    appInitiatedQueueCall = true;
+    try { return run(); } finally { appInitiatedQueueCall = false; }
+  };
   const control: ScriptingQueueControl = {
-    next: () => getQueueHandlers?.().next(),
-    prev: () => getQueueHandlers?.().prev(),
-    playIndex: (index: number) => getQueueHandlers?.().playSongAt(index),
+    next: () => withAppQueueCall(() => getQueueHandlers?.().next()),
+    prev: () => withAppQueueCall(() => getQueueHandlers?.().prev()),
+    playIndex: (index: number) => withAppQueueCall(() => getQueueHandlers?.().playSongAt(index)),
   };
   if (typeof window !== 'undefined') window.__foliaNativeQueue = control;
   return () => {

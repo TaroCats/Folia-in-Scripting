@@ -128,7 +128,6 @@ exports[`command palette registry contract > keeps the registered command order 
   "desktop-toggle-lyric-api",
   "settings-obs-copy-css",
   "settings-storage",
-  "settings-media-cache",
   "settings-r2-sync",
   "settings-all-settings",
   "sync-now",

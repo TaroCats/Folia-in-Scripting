@@ -105,6 +105,7 @@ import { useHifiMpris } from './components/hifi/useHifiMpris';
 import { useHifiWebRouteNotice } from './components/hifi/useHifiWebRouteNotice';
 import { isHifiRoute, useHifiTrackStore } from './services/hifi/hifiPlayback';
 import { installScriptingNativeBridge, publishScriptingQueue, registerScriptingQueueControl, seekScriptingPlayback } from './services/scriptingNativePlayer';
+import { installScriptingCacheBridge } from './services/scriptingCacheBridge';
 import { hifiEngine } from './services/hifi/hifiEngine';
 import { selectHifiEngineConfig, useHifiSettingsStore } from './stores/useHifiSettingsStore';
 import { useElectronDisplaySleepBlocker } from './hooks/useElectronDisplaySleepBlocker';
@@ -381,7 +382,8 @@ export default function App() {
         (window as any).__folia_current_time = currentTime;
         const unregisterQueue = registerScriptingQueueControl(() => scriptingQueueHandlersRef.current);
         const unregisterBridge = installScriptingNativeBridge();
-        return () => { unregisterQueue(); unregisterBridge(); };
+        const unregisterCache = installScriptingCacheBridge();
+        return () => { unregisterQueue(); unregisterBridge(); unregisterCache(); };
     }, []);
 
     // Mirror the current play queue into the native Scripting app so its queue sheet can list
@@ -1629,6 +1631,7 @@ export default function App() {
         playbackRoute,
         hasHifiTrack,
         hasExternalSong: Boolean(currentSong && omni.canPlayExternally(currentSong)),
+        hasScriptingSong: Boolean(currentSong && playbackRoute === 'scripting'),
     }), [
         activePlaybackContext,
         audioSrc,
@@ -2457,7 +2460,7 @@ export default function App() {
             key={deck}
             ref={register}
             data-playback-deck={deck}
-            src={playbackRoute === 'hifi' ? undefined : automix.deckSrc(deck)}
+            src={playbackRoute === 'hifi' || playbackRoute === 'scripting' ? undefined : automix.deckSrc(deck)}
             preload="auto"
             crossOrigin="anonymous"
             loop={effectiveLoopMode === 'one' && automix.activeDeck === deck}
@@ -2477,6 +2480,7 @@ export default function App() {
                 // while a deck is already loading the next one, and "differs from nothing" is not
                 // a drift. The state this watches for is the opposite one - a source we are on
                 // that some deck never picked up.
+                if (playbackRoute === 'scripting') return;
                 if (automix.isTransitionAudible() || !audioSrc) return;
                 if (automix.isActiveDeck(e.currentTarget) && e.currentTarget.getAttribute('src') !== audioSrc) {
                     console.error('[Audio] the active deck is loading something other than the current source', {
@@ -2487,7 +2491,8 @@ export default function App() {
                 }
             }}
             onPlay={(e) => {
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 if (!automix.isActiveDeck(e.currentTarget)) return;
                 shouldAutoPlay.current = false;
                 // The same split onTimeUpdate, onSeeked and onLoadedMetadata all make, and the two
@@ -2497,7 +2502,8 @@ export default function App() {
                 setPlayerState(PlayerState.PLAYING);
             }}
             onPlaying={(e) => {
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 if (!automix.isActiveDeck(e.currentTarget)) return;
                 shouldAutoPlay.current = false;
                 if (!isShowingTail) currentTime.set(e.currentTarget.currentTime);
@@ -2516,7 +2522,8 @@ export default function App() {
                 // the transport state and play intent belong to that song now.
                 if (consumeProgrammaticPause(e.currentTarget)) return;
                 // The Web engine yielding to mpv pauses the deck: the HiFi song's autoplay intent stays.
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 if (!automix.isActiveDeck(e.currentTarget)) return;
                 // A deck whose source failed fires `pause` immediately AFTER `error` - Chromium
                 // clears the play state as part of failing the load - and that is not the listener
@@ -2532,7 +2539,8 @@ export default function App() {
                 }
             }}
             onTimeUpdate={(e) => {
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 const audioElement = e.currentTarget;
                 const isActive = automix.isActiveDeck(audioElement);
                 // The clock and the transport are driven by different decks during a transition.
@@ -2579,7 +2587,8 @@ export default function App() {
                 automix.checkTransitionPoint(audioElement.currentTime);
             }}
             onSeeked={(e) => {
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 // Same split as onTimeUpdate: whichever deck the bar is showing is the one a seek
                 // on it has to be reflected from.
                 const isActive = automix.isActiveDeck(e.currentTarget);
@@ -2613,7 +2622,8 @@ export default function App() {
             // }}
             onEnded={(e) => {
                 // mpv's own end advances the queue on the HiFi route (useHifiPlaybackBridge).
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 // A track finishing in the background has already handed the queue over.
                 if (!automix.isActiveDeck(e.currentTarget)) {
                     automix.handleTailEnded();
@@ -2639,7 +2649,8 @@ export default function App() {
                 }
             }}
             onLoadedMetadata={(e) => {
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 const audioElement = e.currentTarget;
                 if (!automix.isActiveDeck(audioElement)) return;
                 setDuration(audioElement.duration);
@@ -2664,7 +2675,8 @@ export default function App() {
                 currentTime.set(0); // Ensure currentTime is reset when new audio loads
             }}
             onError={(e) => {
-                if (isHifiRoute()) return;
+                // Native route: AVPlayer owns audio; the idle <audio> element must not drive UI state.
+                if (isHifiRoute() || playbackRoute === 'scripting') return;
                 const audioElement = e.currentTarget;
                 const isActiveDeck = automix.isActiveDeck(audioElement);
                 const reportedDuration = Number.isFinite(audioElement.duration) && audioElement.duration > 0
@@ -2831,13 +2843,18 @@ export default function App() {
                                 lyrics={commandPaletteContext.shared.lyrics}
                                 lyricSource={visualizerRendererModel}
                                 lyricKeywordColoringEnabled={visualizerRendererModel.visualizerTunings.monet.keywordColoringEnabled}
-                                currentSong={displaySong}
+                                // Read the exact same (display-mapped) song + queue the player panel uses,
+                                // so the wall's highlight and its "now" badge name the same track the
+                                // queue panel does. Passing raw displaySong/playQueue here let a stale
+                                // automix tail or a display-only field drift the wall off the list and
+                                // made its current-song button fall through to "play" instead of toggle.
+                                currentSong={playerDisplayCurrentSong}
                                 playerState={displayPlayerState}
                                 currentTime={currentTime}
                                 lyricCurrentTime={lyricCurrentTime}
                                 playbackDuration={displayDuration}
                                 canTogglePlayback={canToggleCurrentPlayback}
-                                queue={playQueue}
+                                queue={playerDisplayQueue}
                                 isDaylight={isDaylight}
                                 onBack={navigateBackFromLattice}
                                 onGoHome={navigateToHome}

@@ -12,9 +12,6 @@ import type { ConfigThemeControls } from './storage/visualConfigTransfer';
 // by the page itself; this carries only what the dialog or the app shell holds: theme state that is
 // not in a store, the dialogs a row opens, and the state the dialog keeps while it is open.
 
-/** The kinds of data the app keeps on disk, each of which can be cleared on its own. */
-export type CacheCategory = 'playlist' | 'lyrics' | 'cover' | 'media' | 'analysis' | 'volumeBalance';
-
 /** A provider key the desktop app keeps in its main process. */
 export type AiApiKeyName = 'GEMINI_API_KEY' | 'OPENAI_API_KEY';
 
@@ -108,18 +105,11 @@ export type SettingsPageContextValue = {
                 stageStatus?: StageStatus | null;
             };
         };
-        /** What the app keeps on disk: the sizes the dialog measured, and clearing one kind. */
-        storage: {
-            cacheDirectory: string;
-            cacheDirectoryIsDefault: boolean;
-            cacheDirectoryStatus: 'idle' | 'choosing';
-            cacheSizes: Record<CacheCategory, string>;
-            /** The kind being cleared now. */
-            isCleaning: CacheCategory | null;
-            mediaCount: number;
-            onChooseCacheDirectory: () => void;
-            onClear: (category: CacheCategory) => void;
-        };
+        /**
+         * Cache management moved into the native Scripting app's settings sheet. The web dialog
+         * still provides an empty slot so the context shape stays stable for other sections.
+         */
+        storage: Record<string, never>;
         desktop: {
             /** The desktop app's settings file and its update state, as the dialog holds them while it is open. */
             model: {

@@ -24,6 +24,7 @@ import { currentTime } from '../../../../stores/motionSignals';
 import { getPlaybackSongKey } from '../../../../utils/appPlaybackGuards';
 import { getSongAlbumLabel, getSongArtistLabel } from '../../../../services/onlineMusic/songMetadata';
 import {
+    isAppQueueOwned,
     isScriptingNativeMode,
     isScriptingRoute,
     loadScriptingTrack,
@@ -95,6 +96,8 @@ export function usePlaybackAudioBridge({
 
     // Recalculates source-specific gain after the audio graph or playback settings become ready.
     const applyReplayGain = useCallback(() => {
+        // The native route has no Web Audio graph for gain to live in: AVPlayer owns output.
+        if (isScriptingRoute()) return;
         if (!currentSong || !gainNodeRef.current || !audioContextRef.current) return;
 
         let replayGainInfo: ReplayGainInfo | undefined;
@@ -165,6 +168,9 @@ export function usePlaybackAudioBridge({
     }, [audioContextRef, currentSong, gainNodeRef, getActiveChain, localSongs, replayGainMode]);
 
     const setupAudioAnalyzer = useCallback(() => {
+        // On the native route the <audio> element never sounds: building a Web Audio graph here
+        // would create a second, silent analyser and misleading "playing" state. The app owns audio.
+        if (isScriptingRoute()) return;
         // The context is the sentinel, not the source node: a deck that failed to connect must
         // not let this run twice, because createMediaElementSource throws on a second call.
         if (!audioRef.current || audioContextRef.current) return;
@@ -222,6 +228,10 @@ export function usePlaybackAudioBridge({
         src: string | null,
         coverUrl?: string | null,
     ) => {
+        // On the native route the app writes `audio_<songKey>` into its own store when AVPlayer
+        // reports `ended`. The page's <audio> never ends, so let this be a no-op: a second fetch
+        // here would double the download and could write a different (un-tokenised) copy.
+        if (isScriptingRoute()) return;
         if (!enableMediaCache) return;
 
         await cachePlayedTrackAssets(song, src, coverUrl);
@@ -271,6 +281,10 @@ export function usePlaybackAudioBridge({
         if (audioSrc && isScriptingNativeMode() && currentSong) {
             if (previousAudioSrcRef.current === audioSrc) return;
             previousAudioSrcRef.current = audioSrc;
+            // App owns the queue and already loaded this exact song through playAt(). Loading it
+            // again from the page sends a second command with a different id namespace, which
+            // makes native meta/title disagree with the queue row the UI renders.
+            if (isAppQueueOwned()) return;
             usePlaybackStore.getState().setPlaybackRoute('scripting');
             // Carry the real playback intent into the native engine. A boot-time session restore
             // leaves shouldAutoPlayRef false (autoPlayOnLaunch off): the track is preloaded but
