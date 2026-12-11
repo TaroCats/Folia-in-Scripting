@@ -15,6 +15,7 @@ import { onlineFailureToast } from '../source/onlineFailureToast';
 import { hifiTransport, isHifiRoute } from '../../../../services/hifi/hifiPlayback';
 import { resumeHifiPlayback } from '../../../hifi/hifiRouteTransport';
 import { isExternalRoute, pauseExternalPlayback, resumeExternalPlayback } from '../../../../services/onlineMusic/externalPlayback';
+import { isScriptingRoute, scriptingTransport } from '../../../../services/scriptingNativePlayer';
 
 // src/components/app/playback/bridges/usePlaybackTransportController.ts
 
@@ -100,6 +101,13 @@ export function usePlaybackTransportController({
         }
         const revision = ++transportRevision.current;
         wantsPlayback.current = true;
+
+        // Scripting's native AVPlayer sounds this song. No deck, fade or analyser is involved.
+        if (isScriptingRoute()) {
+            scriptingTransport('play');
+            setPlayerState(PlayerState.PLAYING);
+            return;
+        }
 
         // mpv plays this song: no AudioContext, fade or analyser on that route. A replay after the
         // queue ended (mpv was stopped) goes through playSong, which writes the state itself.
@@ -239,6 +247,13 @@ export function usePlaybackTransportController({
         }
         transportRevision.current++;
         wantsPlayback.current = false;
+
+        // The native engine pauses at once and has no Web Audio fade graph of ours.
+        if (isScriptingRoute()) {
+            scriptingTransport('pause');
+            setPlayerState(PlayerState.PAUSED);
+            return;
+        }
 
         // Before the fade logic: the fade graph belongs to the Web Audio route, and mpv pauses at once.
         if (isHifiRoute()) {

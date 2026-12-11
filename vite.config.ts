@@ -235,9 +235,27 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
             },
         output: {
           // Rolldown ignores manualChunks once codeSplitting is set, so every manual split lives here.
-          // 本地构建（FOLIA_NO_PWA=true）：关掉 code-split，所有动态 import 内联进一个主 chunk，
-          // 避免几千次本机模块请求；在线构建保留原分组（PWA precache 对单文件大小有限制）。
-          codeSplitting: localBundle ? false : {
+          //
+          // 本地构建（FOLIA_NO_PWA=true）：过去用 codeSplitting:false 把所有动态 import 内联进一个
+          // 主 chunk，避免几千次本机模块请求。代价是 icu-folia 的 jieba 词库（349k 词，~5MB，
+          // 本该是 import() 懒加载）被一起内联，主 JS 涨到 17MB，而这批词只在显示中文歌词分词时
+          // 才用得到。现在本地构建也开 codeSplitting，用两个 group 精确控制：
+          //   1. 词库虚拟模块单独成 chunk，恢复按需加载（主 JS 17MB → ~12MB，功能零损失）；
+          //   2. 其余所有模块用 catch-all 收拢进单一 main chunk，保持"单 chunk、少请求"的初衷，
+          //      不会像在线构建那样把 1600 个 lucide 图标拆成 1600 个文件。
+          // 在线构建保留原分组（PWA precache 对单文件大小有限制）。
+          codeSplitting: localBundle ? {
+            groups: [
+              {
+                name: 'icu-folia-data',
+                // 虚拟模块 resolve 后的 id 带 \0 前缀：\0virtual:icu-folia-dict / -hmm
+                test: /virtual:icu-folia-(dict|hmm)/,
+                priority: 2,
+              },
+              // Catch-all：高优先级组先捕获词库，剩下的全部进 main。priority 最低。
+              { name: 'main', test: /.*/, priority: 1 },
+            ],
+          } : {
             groups: [
               // three.js is a large dependency used only by the diorama 3D visualizer. Split it into its
               // own chunk so it doesn't bloat the main bundle past the PWA precache size limit (each file

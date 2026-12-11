@@ -105,6 +105,7 @@ import { useHifiMediaSessionKeepAlive } from './components/hifi/useHifiMediaSess
 import { useHifiMpris } from './components/hifi/useHifiMpris';
 import { useHifiWebRouteNotice } from './components/hifi/useHifiWebRouteNotice';
 import { isHifiRoute, useHifiTrackStore } from './services/hifi/hifiPlayback';
+import { installScriptingNativeBridge, publishScriptingQueue, registerScriptingQueueControl, seekScriptingPlayback } from './services/scriptingNativePlayer';
 import { useStemMixer } from './services/stemMixer/useStemMixer';
 import { hifiEngine } from './services/hifi/hifiEngine';
 import { selectHifiEngineConfig, useHifiSettingsStore } from './stores/useHifiSettingsStore';
@@ -363,9 +364,34 @@ export default function App() {
     }, [settingsModalState.isOpen, navidromeEnabled, loadNavidromeFavorites]);
 
     // Player State
+    // Stable getter object: the mount-time queue-control registration reads through this each
+    // call so it always uses the latest render's real transport/queue functions.
+    const scriptingQueueHandlersRef = useRef<import('./services/scriptingNativePlayer').ScriptingQueueHandlers>({
+        next: () => {},
+        prev: () => {},
+        playSongAt: () => {},
+    });
+    scriptingQueueHandlersRef.current = {
+        next: () => { void handleNextTrack(); },
+        prev: () => { handlePrevTrack(); },
+        playSongAt: (index: number) => {
+            const queue = usePlaybackStore.getState().playQueue;
+            const song = queue[index];
+            if (song) void playSong(song, queue, usePlaybackStore.getState().isFmMode);
+        },
+    };
     useEffect(() => {
         (window as any).__folia_current_time = currentTime;
+        const unregisterQueue = registerScriptingQueueControl(() => scriptingQueueHandlersRef.current);
+        const unregisterBridge = installScriptingNativeBridge();
+        return () => { unregisterQueue(); unregisterBridge(); };
     }, []);
+
+    // Mirror the current play queue into the native Scripting app so its queue sheet can list
+    // and drive it. No-op unless the native playback route is active.
+    useEffect(() => {
+        publishScriptingQueue(playQueue, currentSong);
+    }, [playQueue, currentSong]);
 
     // Progress Bar State
     // Removed isDragging and sliderValue as they are handled by ProgressBar component
@@ -2048,6 +2074,7 @@ export default function App() {
         }
         // The song on screen belongs to a provider's own player, but nothing is loaded there yet
         // (a session restore): a seek starts it at that position, as it resumes a deck on the web route.
+        if (seekScriptingPlayback(time)) return;
         if (seekExternalSongIfNotLoaded(time, latestPlaySongRef.current)) return;
         if (audioRef.current) {
             audioRef.current.currentTime = time;

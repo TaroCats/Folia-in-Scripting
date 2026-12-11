@@ -1,5 +1,6 @@
 import { usePlaybackStore } from '../../stores/usePlaybackStore';
 import { MEDIA_SHIM_TIMEUPDATE_INTERVAL_MS, MediaShim, type ObservedMedia } from '../mediaShim';
+import { scriptingMediaShim } from '../scriptingNativePlayer';
 
 // src/services/hifi/hifiMediaShim.ts
 // mpv 发声时给只读的观察者（Media Session、遥控器、听歌上报、Navidrome scrobble……）一个长得像 <audio> 的对象：
@@ -33,6 +34,7 @@ export const getObservedMedia = (fallback: HTMLAudioElement | null): ObservedMed
     switch (usePlaybackStore.getState().playbackRoute) {
         case 'hifi': return hifiMediaShim;
         case 'external': return otherRouteMedia?.() ?? null;
+        case 'scripting': return scriptingMediaShim;
         default: return fallback;
     }
 };

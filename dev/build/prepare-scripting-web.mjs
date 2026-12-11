@@ -1,12 +1,12 @@
 /**
  * Prepare the Vite build output for embedding inside the Scripting App's
- * "Folia Web" script. Run AFTER `vite build`:
+ * "Folia In Scripting" script. Run AFTER `vite build`:
  *
  *   FOLIA_NO_PWA=true bun node_modules/vite/bin/vite.js build
  *   bun dev/build/prepare-scripting-web.mjs
  *
  * What it does:
- *  1. Copies dist/ -> <scripting repo>/scripts/Folia Web/web/
+ *  1. Copies dist/ -> <scripting repo>/scripts/Folia In Scripting/web/
  *  2. Removes the CDN importmap from index.html (all those libs are already
  *     bundled into the local JS by Vite; the importmap is a stale leftover
  *     that otherwise makes WKWebView request aistudiocdn.com on first load).
@@ -22,7 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
 const distDir = path.join(repoRoot, 'dist')
 
-const DEFAULT_TARGET = path.resolve(repoRoot, '../Scripting/scripts/Folia Web/web')
+const DEFAULT_TARGET = path.resolve(repoRoot, '../Scripting/scripts/Folia In Scripting/web')
 const targetArg = process.argv[2]
 const webDir = targetArg ? path.resolve(targetArg) : DEFAULT_TARGET
 
@@ -106,6 +106,20 @@ if (html.includes('__foliaBootProblems')) {
 }
 
 // 4. Drop unused HTML entry points. index.html is the only one the WebView loads.
+// The target is rebuilt fresh from dist/, but a rename/copy of an older script folder can
+// leave stale hashed bundles behind. Only keep the hashes index.html actually references.
+const referencedAssets = new Set(
+  [...html.matchAll(/\/assets\/([\w.-]+)/g)].map(m => m[1]),
+);
+const assetsDir = path.join(webDir, 'assets');
+if (fs.existsSync(assetsDir)) {
+  for (const entry of fs.readdirSync(assetsDir)) {
+    if (/^main-/.test(entry) && !referencedAssets.has(entry)) {
+      fs.rmSync(path.join(assetsDir, entry));
+      console.log('removed stale bundle', entry);
+    }
+  }
+}
 for (const file of ['stage-client.html', 'mod-export.html', 'icon.svg.bak', 'manifest.webmanifest', 'registerSW.js', 'sw.js']) {
   const p = path.join(webDir, file)
   if (fs.existsSync(p)) {

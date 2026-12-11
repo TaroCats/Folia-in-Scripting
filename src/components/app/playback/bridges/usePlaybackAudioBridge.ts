@@ -23,6 +23,15 @@ import { setPlayerState, setReplayGainAppliedDb, setReplayGainEstimated } from '
 import { useTranslation } from 'react-i18next';
 import { usePlaybackStore } from '../../../../stores/usePlaybackStore';
 import { resolveHeardAudioEqualizerSettings } from '../../../../utils/audioEqualizerModCurve';
+import { currentTime } from '../../../../stores/motionSignals';
+import { getPlaybackSongKey } from '../../../../utils/appPlaybackGuards';
+import { getSongAlbumLabel, getSongArtistLabel } from '../../../../services/onlineMusic/songMetadata';
+import {
+    isScriptingNativeMode,
+    isScriptingRoute,
+    loadScriptingTrack,
+    scriptingTransport,
+} from '../../../../services/scriptingNativePlayer';
 
 // src/components/app/playback/bridges/usePlaybackAudioBridge.ts
 
@@ -249,6 +258,8 @@ export function usePlaybackAudioBridge({
         if (audioRef.current) {
             syncOutputGain(getTargetPlaybackVolume(), 0.015);
         }
+        // The native engine has its own volume; the page's gain node is bypassed on that route.
+        if (isScriptingRoute()) scriptingTransport('volume', getTargetPlaybackVolume());
     }, [audioRef, getTargetPlaybackVolume, syncOutputGain]);
 
     useEffect(() => {
@@ -315,6 +326,37 @@ export function usePlaybackAudioBridge({
     }, []);
 
     useEffect(() => {
+        // Opt-in native route: hand the resolved address to Scripting instead of loading it
+        // into the Web Audio graph. The native engine starts playback on its own.
+        if (audioSrc && isScriptingNativeMode() && currentSong) {
+            if (previousAudioSrcRef.current === audioSrc) return;
+            previousAudioSrcRef.current = audioSrc;
+            usePlaybackStore.getState().setPlaybackRoute('scripting');
+            // SongResult carries `name` / `artists[]` / `album: Album`, NOT `title` / `artist`.
+            // Reading the wrong fields (previously via `as any`, which hid the type error) sent an
+            // empty title+artist to the native engine; publishNativeNowPlaying then saw noTrack
+            // and never wrote the lock-screen / Dynamic Island panel. Use the same metadata
+            // helpers the Media Session bridge uses so the panel matches what the page displays.
+            void loadScriptingTrack({
+                id: getPlaybackSongKey(currentSong),
+                src: audioSrc,
+                title: currentSong.name || '',
+                artist: getSongArtistLabel(currentSong),
+                album: getSongAlbumLabel(currentSong),
+                artwork: getCoverUrl() ?? undefined,
+                position: currentTime.get(),
+                fileName: (() => {
+                    // Only used by loadLocalTrack for blob: sources, where AVPlayer needs an
+                    // extension to infer the format. Derive it from the resolved address.
+                    const fromSrc = audioSrc.split('?')[0];
+                    const match = fromSrc.match(/\.([a-z0-9]{2,5})$/i);
+                    const suffix = match ? match[1].toLowerCase() : 'mp3';
+                    return `${currentSong.name || 'track'}.${suffix}`;
+                })(),
+            });
+            return;
+        }
+
         const audioElement = audioRef.current;
         if (!audioElement) {
             previousAudioSrcRef.current = audioSrc;
@@ -327,9 +369,12 @@ export function usePlaybackAudioBridge({
         }
 
         previousAudioSrcRef.current = audioSrc;
-    }, [audioRef, audioSrc]);
+    }, [audioRef, audioSrc, currentSong, getCoverUrl]);
 
     useEffect(() => {
+        // On the native route the source effect above already started the engine; touching the
+        // element here would double the audio and re-arm the Web Audio graph we bypassed.
+        if (isScriptingRoute()) return;
         if (audioSrc && audioRef.current) {
             // `audioRef` and `audioSrc` describe the same track almost always - but not while a
             // blend is being armed. Automix repoints the ref at the incoming deck the instant it

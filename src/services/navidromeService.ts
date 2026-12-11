@@ -43,8 +43,24 @@ const MAX_STABLE_URL_SALT_CACHE_ENTRIES = 512;
 type SubsonicParamPrimitive = string | number | boolean;
 type SubsonicParamValue = SubsonicParamPrimitive | SubsonicParamPrimitive[];
 
-// Check if Navidrome is enabled
+/**
+ * Connection injected by the native Scripting host at documentStart. When present it is
+ * authoritative: the user configured it in the app's own settings sheet, which drives this
+ * page. Falls back to localStorage when the page runs on its own (plain browser / deployed).
+ */
+type NativeNavidromeConfig = { serverUrl: string; username: string; passwordHash: string };
+const getNativeInjectedConfig = (): NativeNavidromeConfig | null => {
+    try {
+        const w = window as unknown as { __foliaNativeNavidrome?: NativeNavidromeConfig | null };
+        const cfg = w.__foliaNativeNavidrome;
+        if (cfg && typeof cfg.serverUrl === 'string' && cfg.serverUrl) return cfg;
+    } catch (e) { /* no window in non-browser contexts */ }
+    return null;
+};
+
+// Check if Navidrome is enabled. An injected connection means the native host wants it on.
 export const isNavidromeEnabled = (): boolean => {
+    if (getNativeInjectedConfig()) return true;
     return localStorage.getItem(ENABLED_KEY) === 'true';
 };
 
@@ -53,8 +69,16 @@ export const setNavidromeEnabled = (enabled: boolean): void => {
     localStorage.setItem(ENABLED_KEY, enabled ? 'true' : 'false');
 };
 
-// Get stored configuration
+// Get stored configuration. Native-injected config wins over localStorage.
 export const getNavidromeConfig = (): NavidromeConfig | null => {
+    const injected = getNativeInjectedConfig();
+    if (injected) {
+        return {
+            serverUrl: injected.serverUrl,
+            username: injected.username,
+            passwordHash: injected.passwordHash,
+        };
+    }
     try {
         const stored = localStorage.getItem(CONFIG_KEY);
         if (stored) {

@@ -22,6 +22,7 @@ import { readIncomingLyricClock } from './incomingLyricClock';
 import { isBackgroundLyricHeld, setHeldLyricTime, useBackgroundLyricHoldStore } from '../../backgroundThrottling/backgroundLyricHoldStore';
 import { getHifiPosition } from '../../../../services/hifi/hifiPlayback';
 import { getExternalPosition, isExternalPlaybackSounding } from '../../../../services/onlineMusic/externalPlayback';
+import { scriptingMediaShim } from '../../../../services/scriptingNativePlayer';
 
 // src/components/app/playback/bridges/usePlaybackVisualizerBridge.ts
 
@@ -103,6 +104,12 @@ export function usePlaybackVisualizerBridge({
     // A provider's own player sounds it on the external route, with its own extrapolated clock.
     // Only once the app has shown the song: before that the old song still owns the lyric clock.
     const isExternalRouteActive = usePlaybackStore(state => state.playbackRoute) === 'external';
+    // The native route has no Web Audio analyser and no <audio> element: AVPlayer owns the
+    // real clock, pushed back into scriptingMediaShim. It gets its OWN clock branch below
+    // (not the external player's), so it must not be folded into isExternalActive here —
+    // doing so previously made isActuallyPlaying false without giving scripting a clock,
+    // freezing both the progress bar and the lyric read-head.
+    const isScriptingRouteActive = usePlaybackStore(state => state.playbackRoute) === 'scripting';
     const isExternalActive = isExternalRouteActive && isExternalPlaybackSounding();
     // The lyrics on screen, matching the deck getDisplayElement points at.
     const lyrics = usePlaybackStore(selectDisplayLyrics);
@@ -288,6 +295,45 @@ export function usePlaybackVisualizerBridge({
             audioBands.mid.set(process(mid, 2));
             audioBands.vocal.set(process(vocal, 1.5));
             audioBands.treble.set(process(treble, 2));
+        } else if (isScriptingRouteActive && !scriptingMediaShim.paused) {
+            // Native AVPlayer bypasses the Web Audio graph, so the analyser has no real signal.
+            // Keep the visualizer alive with a clock-driven pseudo spectrum instead of the flat
+            // idle breath: several detuned sines give each band its own motion while the native
+            // track plays. Pausing falls through to the idle breath below.
+            //
+            // Two things matter for it to actually be VISIBLE:
+            //  1. amplitude — the old 0..26 bands were barely above the idle breath (0..40) and
+            //     the visualizer read them as near-silence. Drive the bands up into 0..200 so the
+            //     bars have real height, with an independent slow swell for overall energy.
+            //  2. a non-empty raw spectrum — MONET's AudioOverlay switches to raw-spectrum
+            //     sampling only when there are >6 bins; an empty Uint8Array fell back to the
+            //     flat 5-band profile. Feed a shaped, time-varying bin array (>6) so the detailed
+            //     bar/line renderer has something to draw too.
+            const t = Date.now() / 1000;
+            const swell = 0.55 + 0.45 * Math.sin(t * 0.9); // 0.10..1.0 overall motion
+            const band = (phase: number, speed: number) =>
+                Math.max(0, Math.min(255, (Math.sin(t * speed + phase) + 1) * 0.5 * 210 * swell + 18));
+            audioPower.set(band(0, 2.1) * 0.85);
+            audioBands.bass.set(band(0.4, 2.4));
+            audioBands.lowMid.set(band(1.1, 2.9));
+            audioBands.mid.set(band(2.0, 3.4));
+            audioBands.vocal.set(band(3.2, 4.1));
+            audioBands.treble.set(band(4.5, 4.8));
+
+            const pseudoSpectrum = new Uint8Array(128);
+            for (let i = 0; i < pseudoSpectrum.length; i += 1) {
+                const freq = i / pseudoSpectrum.length;
+                // Pink-noise-like falloff: loud lows, quiet highs, with travelling ripples.
+                const tilt = (1 - freq) * 0.75 + 0.12;
+                const ripple =
+                    0.5 + 0.5 * Math.sin(freq * 22 - t * 5.2 + Math.sin(t * 1.3) * 2) *
+                    (0.6 + 0.4 * Math.sin(freq * 9 + t * 2.1));
+                pseudoSpectrum[i] = Math.max(
+                    0,
+                    Math.min(255, (tilt * ripple * 245 + Math.sin(freq * 47 + t * 7) * 12) * swell),
+                );
+            }
+            audioBands.spectrum?.set(pseudoSpectrum);
         } else {
             const time = Date.now() / 2000;
             const breath = (Math.sin(time) + 1) * 20;
@@ -300,7 +346,21 @@ export function usePlaybackVisualizerBridge({
             audioBands.spectrum?.set(new Uint8Array(0));
         }
 
-        if (isExternalRouteActive) {
+        if (isScriptingRouteActive) {
+            // AVPlayer is the real engine; scriptingMediaShim carries its extrapolated clock
+            // (nativePlayer pushes position every 500ms, the shim extrapolates between ticks).
+            // Drive the progress bar AND the lyric read-head from it every frame — the native
+            // side's own 250ms currentTime.set is not enough for smooth lyrics.
+            const time = scriptingMediaShim.currentTime;
+            currentTime.set(time);
+
+            const effectiveLyricTime = time - displayOffsetMsRef.current / 1000;
+            showLyricTime(effectiveLyricTime);
+
+            if (lyrics) {
+                showLine(findLatestActiveLineIndex(lyrics.lines, effectiveLyricTime));
+            }
+        } else if (isExternalRouteActive) {
             // A frame can retain the outgoing render while the companion already owns a new clock.
             // Freeze until announcement and the lyrics render agree, rather than rewinding the old song.
             if (!isExternalPlaybackSounding() || lyrics !== selectDisplayLyrics(usePlaybackStore.getState())) return;
@@ -446,6 +506,7 @@ export function usePlaybackVisualizerBridge({
         isHifiActive,
         isExternalActive,
         isExternalRouteActive,
+        isScriptingRouteActive,
     ]);
 
     // Every frame normally; while 后台节流 holds the lyrics, a slow timer that keeps only the clocks. The

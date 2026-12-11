@@ -11,6 +11,7 @@ import {
 import { usePlaybackStore } from '../stores/usePlaybackStore';
 import { useHifiTrackStore } from '../services/hifi/hifiPlayback';
 import { getObservedMedia } from '../services/hifi/hifiMediaShim';
+import { isScriptingRoute } from '../services/scriptingNativePlayer';
 
 // Bridges Folia playback state to the browser Media Session API.
 export type UseMediaSessionBridgeOptions = {
@@ -63,6 +64,16 @@ export const useMediaSessionBridge = ({
             return;
         }
 
+        // Native playback route: Scripting's MediaPlayer.commandHandler owns the lock-screen
+        // transport, and AVPlayer is the only sounding engine. Registering WKWebView's own
+        // media-session action handlers makes iOS treat the (audio-less) WebView as the
+        // now-playing owner, which hides the native lock-screen / Dynamic Island panel.
+        // Bailing here also drops handlers registered on a previous non-native route via
+        // this effect's cleanup, because playbackRoute is a dependency (re-run cleans up first).
+        if (isScriptingRoute()) {
+            return;
+        }
+
         const mediaSession = navigator.mediaSession;
         const setActionHandlerSafely = (
             action: MediaSessionAction,
@@ -112,10 +123,24 @@ export const useMediaSessionBridge = ({
             setActionHandlerSafely('previoustrack', null);
             setActionHandlerSafely('nexttrack', null);
         };
-    }, [audioRef, isNowPlayingControlDisabledRef, mediaSessionNextRef, mediaSessionPauseRef, mediaSessionPlayRef, mediaSessionPrevRef]);
+    }, [audioRef, isNowPlayingControlDisabledRef, mediaSessionNextRef, mediaSessionPauseRef, mediaSessionPlayRef, mediaSessionPrevRef, playbackRoute]);
 
     useEffect(() => {
         if (!('mediaSession' in navigator)) {
+            return;
+        }
+
+        // On the native playback route Scripting's MediaPlayer owns the system Now Playing
+        // panel. WKWebView's media session would overwrite it with an <audio>-less, coverless
+        // entry (the page has no playing element in native mode), so stay out of its way.
+        if (isScriptingRoute()) {
+            try {
+                navigator.mediaSession.setPositionState();
+                navigator.mediaSession.metadata = null;
+                navigator.mediaSession.playbackState = 'none';
+            } catch (e) {
+                console.warn('[MediaSession] Failed to clear metadata for native route', e);
+            }
             return;
         }
 
@@ -206,6 +231,9 @@ export const useMediaSessionBridge = ({
         if (!('mediaSession' in navigator)) {
             return;
         }
+
+        // Native route: leave the Now Playing state to Scripting's MediaPlayer (see above).
+        if (isScriptingRoute()) return;
 
         try {
             navigator.mediaSession.playbackState = isNowPlayingStageActive

@@ -2,9 +2,10 @@
 
 /**
  * 当前这首歌由哪套引擎发声：web 是 <audio> + Web Audio，hifi 是 mpv，external 是应用外的播放器
- * （平台自己的 companion，没有 <audio> 源，应用只驱动它并跟随它的时钟）。
+ * （平台自己的 companion，没有 <audio> 源，应用只驱动它并跟随它的时钟），scripting 是 Scripting
+ * 宿主的原生 AVPlayer（同样没有页面里的 <audio> 源，只有一条桥接的时钟）。
  */
-export type PlaybackRoute = 'web' | 'hifi' | 'external';
+export type PlaybackRoute = 'web' | 'hifi' | 'external' | 'scripting';
 
 /** 主进程只回传错误码，文案由渲染端按 hifi.errors.<code> 取。 */
 export type HifiErrorCode =

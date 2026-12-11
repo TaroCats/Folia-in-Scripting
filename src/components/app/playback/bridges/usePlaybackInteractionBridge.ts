@@ -20,6 +20,7 @@ import { errorFields } from '../../../../utils/errorText';
 import { hifiTransport, isHifiRoute } from '../../../../services/hifi/hifiPlayback';
 import { seekHifiRoute } from '../../../hifi/hifiRouteTransport';
 import { isExternalPaused, isExternalRoute, seekExternalPlayback } from '../../../../services/onlineMusic/externalPlayback';
+import { seekScriptingPlayback } from '../../../../services/scriptingNativePlayer';
 
 // src/components/app/playback/bridges/usePlaybackInteractionBridge.ts
 
@@ -324,7 +325,7 @@ export function usePlaybackInteractionBridge({
                         // Off the motion value, not the element: during a blend that value is driven
                         // by the deck on screen, which is the track this key is meant to move.
                         const nextTime = Math.max(0, currentTime.get() - 5);
-                        if (!seekExternalPlayback(nextTime) && !seekHifiRoute(nextTime) && !seekDuringTransition?.(nextTime) && audioRef.current) {
+                        if (!seekScriptingPlayback(nextTime) && !seekExternalPlayback(nextTime) && !seekHifiRoute(nextTime) && !seekDuringTransition?.(nextTime) && audioRef.current) {
                             audioRef.current.currentTime = nextTime;
                         }
                     }
@@ -360,7 +361,7 @@ export function usePlaybackInteractionBridge({
                         // the element holds the ARRIVING track's length, and clamping this track's
                         // position against it lands past its end.
                         const nextTime = Math.min(duration || 0, currentTime.get() + 5);
-                        if (!seekExternalPlayback(nextTime) && !seekHifiRoute(nextTime) && !seekDuringTransition?.(nextTime) && audioRef.current) {
+                        if (!seekScriptingPlayback(nextTime) && !seekExternalPlayback(nextTime) && !seekHifiRoute(nextTime) && !seekDuringTransition?.(nextTime) && audioRef.current) {
                             audioRef.current.currentTime = nextTime;
                         }
                     }
