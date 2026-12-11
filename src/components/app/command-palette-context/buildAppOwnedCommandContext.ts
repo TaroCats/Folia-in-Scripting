@@ -19,7 +19,7 @@ import { openHifiSignalPath } from '../../hifi/hifiPanelStore';
 // The four namespaces whose state genuinely still lives in App.tsx: shared, playback, navigation
 // and panel.
 //
-// Volume, mute, the equalizer entry points and the Personal FM selection are the exceptions —
+// Volume, mute and the Personal FM selection are the exceptions —
 // those already have stores, so they are read here rather than relayed. Everything else is the
 // playback transport and queue, which App.tsx's controller hooks still own; moving those is the
 // next slice, not this one.
@@ -88,13 +88,6 @@ export const buildPlaybackCommandContext = (
         canToggleCurrentSongPureMusicMark: isLocalPlaybackSong(usePlaybackStore.getState().currentSong),
         // The picker follows the extra radio on air, if FM plays one, and the Personal FM otherwise.
         ...personalFmPickerContext(),
-        openAudioEqualizer: audio.openAudioEqualizer,
-        applyAudioSoundPreset: audio.handleApplyAudioSoundPreset,
-        // Read at the press: a mod's curve comes and goes without this context being rebuilt.
-        hasModEqualizerCurve: () => useAudioSettingsStore.getState().audioEqualizerModCurve !== null,
-        releaseModEqualizerCurve: () => {
-            useAudioSettingsStore.getState().handleReleaseModEqualizerCurve({ kind: 'command' });
-        },
         // Read at the press: each new song picks its route without this context being rebuilt.
         isHifiRoute: () => usePlaybackStore.getState().playbackRoute === 'hifi',
         openHifiSignalPath,

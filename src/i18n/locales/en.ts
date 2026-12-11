@@ -1176,7 +1176,6 @@ export default {
       "settings-desktop": { "title": "Desktop settings", "description": "Open desktop app settings" },
       "settings-sources": { "title": "Sources settings", "description": "Open the online sources: enable each, use it only for matching, or disable it" },
       "settings-remote": { "title": "Remote Control settings", "description": "Open the Remote Control window settings: its switches and lyric rows" },
-      "settings-alpha-video-export": { "title": "Transparent video export", "description": "Choose the ffmpeg the transparent video export uses and see which formats it can write" },
       "settings-update-channel": { "title": "Update channel", "description": "Choose the desktop app release channel" },
       "desktop-toggle-voice-input-pause": { "title": "Voice input pause", "description": "Toggle pausing playback during voice input" },
       "desktop-toggle-prevent-display-sleep": { "title": "Prevent display sleep during playback", "description": "Keep the display awake while music is playing" },

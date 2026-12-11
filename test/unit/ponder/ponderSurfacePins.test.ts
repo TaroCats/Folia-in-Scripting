@@ -48,7 +48,7 @@ const KINDS = [
     'local-folder-actions', 'local-track-list', 'local-grid-controls', 'online-collection-actions',
     'desktop-features', 'queue-command', 'transition-settings', 'library-watch-settings', 'queue-settings',
     'lyrics-source-settings', 'grid-hotkey-settings', 'custom-shortcut-settings', 'pinned-commands-settings',
-    'replay-gain-settings', 'import-export-settings', 'audio-equalizer', 'vis-playground', 'theme-park',
+    'replay-gain-settings', 'import-export-settings', 'vis-playground', 'theme-park',
     'lyric-style', 'lyric-export', 'sign-in', 'lyric-match', 'scratchpad',
 ] as const satisfies readonly PonderSurfaceKind[];
 

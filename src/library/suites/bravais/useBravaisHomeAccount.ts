@@ -5,15 +5,11 @@ import type { ProviderAccountSummary } from '../../../types/onlineMusic';
 import type { LibraryAccountController } from '../../core/account/account.contract';
 import type { LibraryHomeOnlineSource } from '../../core/home/homeModel.contract';
 import { useLibraryAccountProviders } from '../../core/account/useLibraryAccount';
-import { openLoginWindow } from '../../../components/login/loginWindowStore';
 import type { BravaisHomeAccount } from './bravaisHomeModels';
 
 // src/library/suites/bravais/useBravaisHomeAccount.ts
-// 首页在线页签窄缝里账户入口的投影：订阅账户 controller 的 provider 列表与当前平台，投影成 BravaisHomeAccount 交给首页层的缝。
-// 入口打开共用的登录窗口（和 grid 的切换器一样）：已登录时开在正在用的平台上，没有人登录时不替用的人选平台。
-// 换平台、登录、退出都在窗口里，规则在账户 controller。层描述只在显示的东西变了时换身份。
+// 在线音源/登录入口已移除：保留账户数据的投影以维持首页窄缝的布局契约，账户入口按钮改为空操作。
 
-/** 入口的读屏名与 title 里的账户状态：未配置、无需登录、昵称或未登录。 */
 const describeProviderStatus = (provider: ProviderAccountSummary, t: TFunction): string => {
     if (!provider.availability.configured) return t('libraryBravaisAccount.notConfigured');
     if (provider.requiresAccount === false) return t('home.providerNoAccount');
@@ -29,8 +25,9 @@ export const useBravaisHomeAccount = (account: LibraryAccountController, online:
     const nickname = current?.availability.configured && current.requiresAccount !== false ? current.user?.nickname || null : null;
     const avatarUrl = nickname ? current?.user?.avatarUrl || null : null;
     const guest = online.accountView === 'guest';
-    const opensOn = guest ? null : activeProviderId;
-    const onOpen = useCallback((pressed: Element | null) => openLoginWindow(opensOn, pressed), [opensOn]);
+    const onOpen = useCallback((_pressed: Element | null) => {
+        // 登录窗口入口已随在线音源移除。
+    }, []);
     return useMemo<BravaisHomeAccount>(() => ({
         checking: online.accountView === 'resolving',
         providerId: online.providerId,

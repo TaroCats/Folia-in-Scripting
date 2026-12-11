@@ -230,16 +230,6 @@ describe('PonderSurfaceContents', () => {
         expect(markup).toContain('data-ponder-surface-state="import-plan"');
     });
 
-    it('音频效果器把预设排和推子排画在同一张图上，换槽是一整层结果', () => {
-        const markup = renderSurface('audio-equalizer');
-        expect(markup).toContain('data-ponder-audio-equalizer-structure');
-        expect(markup).toContain('data-ponder-eq-presets');
-        expect(markup).toContain('data-ponder-eq-custom-slots');
-        // 两排各十根：拖之前一层、拖之后一层，同一时刻只有一层看得见。
-        expect(markup.match(/data-ponder-eq-band(?![-a-z])/g)).toHaveLength(20);
-        expect(markup).toContain('data-ponder-surface-state="custom-written"');
-    });
-
     it('歌词样式窗口的热区平时不画边框，只有结果层才把它们亮出来', () => {
         const markup = renderSurface('vis-playground');
         expect(markup).toContain('data-ponder-vis-playground-structure');

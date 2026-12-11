@@ -77,7 +77,6 @@ export type PonderTargetId =
     | 'pinned-commands'
     | 'replay-gain-settings'
     | 'import-export-settings'
-    | 'audio-equalizer'
     | 'vis-playground'
     | 'theme-park'
     | 'lyric-style'
@@ -240,7 +239,6 @@ export type PonderSurfaceKind =
     | 'pinned-commands-settings'
     | 'replay-gain-settings'
     | 'import-export-settings'
-    | 'audio-equalizer'
     | 'vis-playground'
     | 'theme-park'
     /** 歌词样式：调参台的布局，预览和右栏各自可换，背景和歌词也各自可换。 */

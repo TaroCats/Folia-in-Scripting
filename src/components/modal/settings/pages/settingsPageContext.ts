@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react';
 import type React from 'react';
 import type { NowPlayingConnectionStatus, ReplayGainMode, StageSource, StageStatus, ThemeMode } from '../../../../types';
 import type { LyricApiStatus } from '../../../../types/lyricApi';
-import type { NavidromeServerProfile } from '../../../../types/navidrome';
 import type { ObsBrowserSourceStatus } from '../../../../types/obsBrowserSource';
 import type { PlayerCapConnectionStatus } from '../../../../types/playerCap';
 import type { ThemeGenerationSource } from '../../../../services/themePreferences';
@@ -69,8 +68,8 @@ export type SettingsPageContextValue = {
     onOpenModsWindow: () => void;
     onToggleTransparentPlayerBackground: (enabled: boolean) => void;
     /**
-     * State the dialog itself holds (the desktop app's settings file, the Navidrome form, cache
-     * sizes) and what the app shell hands it, grouped by the page that first read it. It holds
+     * State the dialog itself holds (the desktop app's settings file, cache sizes) and what the app
+     * shell hands it, grouped by the page that first read it. It holds
      * only keys a page reads.
      */
     viewProps: {
@@ -85,29 +84,6 @@ export type SettingsPageContextValue = {
             onReplayGainModeChange: (mode: ReplayGainMode) => void;
         };
         integration: {
-            /** The Navidrome connection form, which the dialog holds while it is open. */
-            navidrome: {
-                navidromeConfigured: boolean;
-                navidromeEnabled: boolean;
-                navidromePassword: string;
-                navidromeServerProfile: NavidromeServerProfile | null;
-                navidromeTestStatus: 'idle' | 'testing' | 'success' | 'failed';
-                navidromeUrl: string;
-                navidromeUsername: string;
-                /** A Docker deployment set a preset account and the form is not on it: the preset can be put back. */
-                navidromeCanRestorePreset: boolean;
-                navidromeRestoreFailed: boolean;
-                navidromeRestoring: boolean;
-                /** The saved connection is the deployment's preset account. */
-                navidromeUsesPreset: boolean;
-                onRestoreNavidromePreset: () => Promise<void> | void;
-                onClearNavidrome: () => void;
-                onToggleNavidrome: (enabled: boolean) => void;
-                setNavidromePassword: (value: string) => void;
-                setNavidromeUrl: (value: string) => void;
-                setNavidromeUsername: (value: string) => void;
-                testNavidromeConnection: () => Promise<void> | void;
-            };
             discord: {
                 enabled: boolean;
                 onToggle: (enabled: boolean) => Promise<void> | void;

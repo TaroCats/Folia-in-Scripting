@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Check, ChevronRight } from 'lucide-react';
 import { providerDisplayName } from '../../../i18n/providerName';
 import { omni } from '../../../services/onlineMusic/omni';
-import { PlatformMark } from '../../login/PlatformMark';
 import { manifestSourceName } from '../settings/pages/sources/sourcesModel';
 import { onAccentColor } from '../settings/kit/kitTheme';
 import { useSourcesOnboardingStore, type OnboardingSource } from './sourcesOnboarding';
@@ -25,11 +24,9 @@ const readRegistryVersion = () => omni.getProviderRegistryVersion();
 type SourcesOnboardingOptionsProps = {
     isDaylight: boolean;
     accentColor: string;
-    /** Closes the start prompt as answered and opens the Navidrome connection in Settings. */
-    onOpenNavidrome?: () => void;
 };
 
-export const SourcesOnboardingOptions: React.FC<SourcesOnboardingOptionsProps> = ({ isDaylight, accentColor, onOpenNavidrome }) => {
+export const SourcesOnboardingOptions: React.FC<SourcesOnboardingOptionsProps> = ({ isDaylight, accentColor }) => {
     const { t, i18n } = useTranslation();
     const sources = useSourcesOnboardingStore(state => state.sources);
     const ticked = useSourcesOnboardingStore(state => state.ticked);
@@ -70,7 +67,6 @@ export const SourcesOnboardingOptions: React.FC<SourcesOnboardingOptionsProps> =
                             className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors ${frameClass}`}
                             style={{ borderColor: isTicked ? accentColor : (isDaylight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)') }}
                         >
-                            <PlatformMark providerId={source.sourceId} label={name} size={20} />
                             <span className="min-w-0 flex-1 truncate text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{name}</span>
                             <span
                                 aria-hidden
@@ -95,20 +91,6 @@ export const SourcesOnboardingOptions: React.FC<SourcesOnboardingOptionsProps> =
                     {notice.text}
                 </p>
             ))}
-            {onOpenNavidrome && (
-                <div data-onboarding-navidrome="" className="mt-3 flex items-center gap-3 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    <span className="min-w-0 flex-1 opacity-70">{t('sourcesOnboarding.navidromeNote')}</span>
-                    <button
-                        type="button"
-                        onClick={onOpenNavidrome}
-                        className={`inline-flex shrink-0 items-center gap-0.5 rounded-lg px-2.5 py-1 font-medium transition-colors ${isDaylight ? 'bg-black/[0.05] hover:bg-black/[0.09]' : 'bg-white/[0.06] hover:bg-white/[0.1]'}`}
-                        style={{ color: 'var(--text-primary)' }}
-                    >
-                        {t('sourcesOnboarding.navidromeButton')}
-                        <ChevronRight size={13} />
-                    </button>
-                </div>
-            )}
         </>
     );
 };

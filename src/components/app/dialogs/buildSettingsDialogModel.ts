@@ -34,7 +34,6 @@ type SettingsDialogAmbient = {
 export type SettingsDialogDeps = {
     themeController: ThemeController;
     themeParkInitialTheme: DualTheme;
-    onToggleNavidrome?: (enabled: boolean) => void;
     loadLyricFilterPreview: () => Promise<LyricData | null>;
     onSaveLyricFilterPattern: SettingsDialogProps['onSaveLyricFilterPattern'];
     stageStatus?: StageStatus | null;
@@ -63,7 +62,6 @@ export const buildSettingsDialogModel = ({
     state,
     themeController,
     themeParkInitialTheme,
-    onToggleNavidrome,
     currentSongTitle,
     loadLyricFilterPreview,
     onSaveLyricFilterPattern,
@@ -110,7 +108,6 @@ export const buildSettingsDialogModel = ({
         onToggleSongThemeAutoGenerate: themeController.handleSongThemeAutoGenerateChange,
         themeGenerationSource: themeController.themeGenerationSource,
         onChangeThemeGenerationSource: themeController.handleThemeGenerationSourceChange,
-        onToggleNavidrome,
         currentSongTitle,
         loadLyricFilterPreview,
         onSaveLyricFilterPattern,

@@ -83,7 +83,7 @@ const startedListeners = new Set<(modId: string) => void>();
 // Where each active client's start stands.
 const starts = new Map<string, FoliumClientStart>();
 let queue: Promise<void> = Promise.resolve();
-// Folium 1.7 (runtime/equalizer/): the mod list the main window last reconciled, and who wants to hear of a new one.
+// The mod list the main window last reconciled, and who wants to hear of a new one.
 let latestMainModList: readonly ModRuntimeInfo[] | null = null;
 const modListListeners = new Set<() => void>();
 let experimentalPromise: Promise<typeof import('../folium/experimental')> | null = null;
@@ -405,7 +405,7 @@ export const getFoliumClientStart = (modId: string): FoliumClientStart | undefin
 /** The name a mod's client was last started under; its id when it never started here. */
 export const foliumModName = (modId: string) => modNames.get(modId) || modId;
 
-/** Folium 1.7 (runtime/equalizer/): the mod list the main window last reconciled; null before the first. */
+/** The mod list the main window last reconciled; null before the first. */
 export const getFoliumModList = (): readonly ModRuntimeInfo[] | null => latestMainModList;
 
 /**

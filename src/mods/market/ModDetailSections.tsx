@@ -54,7 +54,6 @@ const platformGrantsOf = (permissions: readonly string[], access: 'read' | 'writ
 // The permissions whose meaning gets a sentence of its own.
 const PERMISSION_HINTS: Array<[string, string]> = [
     ['playback.queue', 'mods.queueReplaceHint'],
-    ['equalizer.control', 'mods.equalizerControlHint'],
     ['visualizer.renderQuality', 'mods.renderQualityHint'],
     ['visualizer.mode', 'mods.visualizerModeHint'],
     ['visualizer.tuning', 'mods.visualizerTuningHint'],

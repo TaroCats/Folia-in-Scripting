@@ -1,7 +1,6 @@
 import type { HomeViewTab, ReplayGainMode, VisualizerBackgroundMode, VisualizerMode } from '../../types';
 import type { AppLanguagePreference } from '../../i18n/config';
 import type { PanelTab } from '../UnifiedPanel';
-import type { AudioEqualizerModeId } from '../../utils/audioEqualizer';
 import type { GridSurfaceActionId } from '../../types/gridCommandSurface';
 import type { LibraryDirectorySurfaceActionId } from '../../library/core/directory/directory.contract';
 import { useLibraryHomeSurfaceStore } from '../../library/core/home/useLibraryHomeSurfaceStore';
@@ -233,25 +232,6 @@ export const createReplayGainCommand = (
     keywords,
     execute: (_input, context) => {
         context.playback.setReplayGainMode(mode);
-        return true;
-    },
-});
-
-// Applies a built-in sound preset or a saved custom slot (EQ curve plus effect chain) without opening the dialog.
-export const createSoundPresetCommand = (
-    presetId: AudioEqualizerModeId,
-    title: string,
-    description: string,
-    keywords: string[],
-): CommandPaletteCommand => ({
-    id: `playback-sound-preset-${presetId}`,
-    group: 'playback',
-    title,
-    description,
-    // 拼音由构建期从 '音效预设' 生成，不再手写。
-    keywords: [...keywords, 'sound preset', 'audio preset', '音效预设'],
-    execute: (_input, context) => {
-        context.playback.applyAudioSoundPreset(presetId);
         return true;
     },
 });

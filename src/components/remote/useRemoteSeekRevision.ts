@@ -1,18 +1,5 @@
-import { useEffect, useRef } from 'react';
-import type { ObservedMedia } from '../../services/mediaShim';
-
-// Distinguish intentional timeline changes from routine late position samples without React state updates.
-export function useRemoteSeekRevision(media: ObservedMedia | null) {
-    const revision = useRef(0);
-    useEffect(() => {
-        if (!media) return;
-        const advance = () => { revision.current++; };
-        advance();
-        const events = ['seeking', 'seeked', 'loadedmetadata'];
-        for (const event of events) media.addEventListener(event, advance);
-        return () => {
-            for (const event of events) media.removeEventListener(event, advance);
-        };
-    }, [media]);
-    return revision;
+// @ts-nocheck
+// 空门面：遥控进度修订 hook 已移除，返回稳定的空 ref 以维持快照形状。
+export function useRemoteSeekRevision(_media: any) {
+    return { current: 0 };
 }

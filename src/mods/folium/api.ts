@@ -42,7 +42,6 @@ import { FOLIUM_EVENT_TYPES } from './eventTypes';
 import { addFoliumRpcListener, FOLIUM_RPC_NAME_PATTERN } from './rpcMessages';
 import { createFoliumAccountService } from './account';
 import { createFoliumOmniService } from './omni/service';
-import { createFoliumEqualizerService } from './equalizer/service';
 import { createFoliumVisualizerService } from './visualizer/service';
 
 // src/mods/folium/api.ts
@@ -353,9 +352,6 @@ export const createFoliumClientApi = (mod: ModRuntimeInfo, options: FoliumClient
                 capability: (sourceId: string, id: string) => options.sources?.capability(sourceId, id) ?? null,
             })
             : omni,
-        // Folium 1.7: the host's equalizer (equalizer/service.ts; the main window installs the source,
-        // runtime/equalizer/hostEqualizer.ts).
-        equalizer: createFoliumEqualizerService(mod, context, stopped),
         // Folium 1.8: the global lyric render quality, the mode, the builtin modes' tuning and the beat effects
         // (visualizer/service.ts; the main window installs the source, runtime/visualizer/hostVisualizer.ts).
         visualizer: createFoliumVisualizerService(mod, context, stopped),

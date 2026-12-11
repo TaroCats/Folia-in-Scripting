@@ -89,7 +89,6 @@ import { createLibraryAccountSwitchCleanupPort } from './library/app/createLibra
 import { useAppWallToolsHost } from './components/app/wall-tools/useAppWallToolsHost';
 import { useRemoteQueueCommands } from './components/app/playback/bridges/useRemoteQueueCommands';
 import { selectAccountSyncPending, useLibraryAccountProviders, useLibraryAccountSelector } from './library/core/account/useLibraryAccount';
-import { syncAccountData } from './components/login/syncAccountData';
 import { resolveActiveProviderSummary } from './library/core/account/accountRules';
 import { useAppPreferences } from './hooks/useAppPreferences';
 import { useElectronPlaybackBridge } from './components/app/playback/bridges/useElectronPlaybackBridge';
@@ -106,7 +105,6 @@ import { useHifiMpris } from './components/hifi/useHifiMpris';
 import { useHifiWebRouteNotice } from './components/hifi/useHifiWebRouteNotice';
 import { isHifiRoute, useHifiTrackStore } from './services/hifi/hifiPlayback';
 import { installScriptingNativeBridge, publishScriptingQueue, registerScriptingQueueControl, seekScriptingPlayback } from './services/scriptingNativePlayer';
-import { useStemMixer } from './services/stemMixer/useStemMixer';
 import { hifiEngine } from './services/hifi/hifiEngine';
 import { selectHifiEngineConfig, useHifiSettingsStore } from './stores/useHifiSettingsStore';
 import { useElectronDisplaySleepBlocker } from './hooks/useElectronDisplaySleepBlocker';
@@ -214,11 +212,10 @@ export default function App() {
     countRender('App');
     const { t } = useTranslation();
     const {
-        navidromeEnabled, setNavidromeEnabledState,
+        navidromeEnabled,
         starredNavidromeSongIds, setStarredNavidromeSongIds,
     } = useLibraryStore(useShallow(state => ({
         navidromeEnabled: state.navidromeEnabled,
-        setNavidromeEnabledState: state.setNavidromeEnabledState,
         starredNavidromeSongIds: state.starredNavidromeSongIds,
         setStarredNavidromeSongIds: state.setStarredNavidromeSongIds,
     })));
@@ -441,16 +438,6 @@ export default function App() {
     }, []);
     const isNowPlayingControlDisabledRef = useRef(false);
 
-
-    // Navigation persistence state shared by the Grid home surfaces.
-    const homeViewTab = useSearchNavigationStore(state => state.homeViewTab);
-    const setHomeViewTab = useSearchNavigationStore(state => state.setHomeViewTab);
-    const handleToggleNavidromeEnabled = useCallback((enabled: boolean) => {
-        setNavidromeEnabledState(enabled);
-        if (!enabled && homeViewTab === 'navidrome') {
-            setHomeViewTab('local');
-        }
-    }, [homeViewTab, setHomeViewTab]);
 
     // Preferences and Theme
     // Manages user preferences for audio quality, theme settings, 
@@ -825,8 +812,8 @@ export default function App() {
     // 面板账户页的「同步数据」：经账户 controller 同步当前平台（和登录窗口账号那一幅同一条路，同一时间一个）。
     const isProviderSyncing = useLibraryAccountSelector(accountController, selectAccountSyncPending);
     const handleActiveProviderSyncData = useCallback(() => {
-        void syncAccountData(accountController, activeProviderId, t);
-    }, [accountController, activeProviderId, t]);
+        // 在线账户同步已随在线音源/登录入口一并移除；保留空回调以维持面板账户 prop 契约。
+    }, []);
     const refreshActiveProviderPlaylists = useCallback(
         () => omni.refreshProviderPlaylists(activeProviderId),
         [activeProviderId],
@@ -1178,14 +1165,6 @@ export default function App() {
     });
 
     automixRef.current = automix;
-    // 分轨调音台：automix 关着、不在 HiFi / 外部播放器上时，在 deck 上按四轨强度改写元素的声音（services/stemMixer）。
-    useStemMixer({
-        audioRef,
-        audioContextRef,
-        getActiveChain: automix.getActiveChain,
-        hifiBlocked: hifiBlocksAutomix,
-        externalBlocked: externalBlocksAutomix,
-    });
     // The route flipping to HiFi silences both decks and suspends the AudioContext before mpv opens the device.
     useWebEngineYield({ audioRef, audioContextRef, automix });
 
@@ -2371,7 +2350,6 @@ export default function App() {
     const settingsDialog = useSettingsDialogModel({
         themeController,
         themeParkInitialTheme: themeParkSeedTheme,
-        onToggleNavidrome: handleToggleNavidromeEnabled,
         loadLyricFilterPreview: loadCurrentSongLyricPreview,
         onSaveLyricFilterPattern: handleSaveLyricFilterPattern,
         stageStatus,

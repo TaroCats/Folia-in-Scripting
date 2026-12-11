@@ -15,13 +15,9 @@ import { installProviderSearchCommands } from './components/command-palette/prov
 import { installSourceSwitchCommands } from './components/command-palette/sourceSwitchCommandsInstaller';
 import { installSongNoteTagCommands } from './components/command-palette/songNoteTagCommandsInstaller';
 import { isModsBridgeAvailable } from './mods/ipc';
-import { registerWebSources } from './services/onlineMusic/web';
 import { noteFoliumFirstScreenMounted, startFoliumForMainWindow } from './mods/runtime/mainWindowStart';
 import { installNativeDragGuard } from './utils/nativeDragGuard';
 import { prewarmSavedVisualizer, prewarmVisualizersWhenIdle } from './components/visualizer/prewarmVisualizers';
-import { bootNavidromeServerPreset } from './services/navidromeServerPreset';
-import { isNavidromeEnabled } from './services/navidromeService';
-import { setNavidromeEnabledState } from './stores/useLibraryStore';
 import { installUiZoom } from './services/uiZoomRuntime';
 import { isMainAppSurface, isObsBrowserSourceSurface, isPerfCheckSurface, isRemoteControlSurface, obsSourceKind } from './utils/appSurface';
 // 副作用 import：store 在模块加载时就把 `<html data-reduce-motion>` 写好并保持同步。放在 bootstrap
@@ -102,7 +98,6 @@ const renderApp = () => root.render(
 if (isMainApp) installLibrarySuiteChromeCommands();
 // The web build has no mod runtime: its three platforms are registered here, in every window, before
 // anything renders (Folium 2.0 plan §8, services/onlineMusic/web/). The desktop gets them from their source mods.
-if (!isModsBridgeAvailable()) registerWebSources();
 // One search command per registered online source (no default platform), put in again when the sources change.
 if (isMainApp) installProviderSearchCommands();
 // One command per state each source can be switched to (Settings → Sources), following the main process's states.
@@ -124,21 +119,8 @@ const bootFolium = async () => {
     await startFoliumForMainWindow({ firstScreenWaitMs: FIRST_SCREEN_MOD_WAIT_MS });
 };
 
-// Docker 预置的 Navidrome 凭据要在渲染前落进 localStorage（原因见 services/navidromeServerPreset.ts）。
-// 和 mod 加载并行跑，自带超时，失败只是这次不套用。
-const bootNavidrome = async () => {
-    if (!isMainApp) return;
-    const result = await bootNavidromeServerPreset();
-    // useLibraryStore 在模块加载时就读过开关，这里补一次同步。
-    if (result === 'applied') setNavidromeEnabledState(isNavidromeEnabled());
-};
-
-// allSettled：mod 加载失败也要等预置写完再渲染，失败原因单独打出来，不吞掉。
-void Promise.allSettled([bootFolium(), bootNavidrome()])
-    .then(([folium, navidrome]) => {
-        if (folium.status === 'rejected') console.error('[Bootstrap] Folium boot failed:', folium.reason);
-        if (navidrome.status === 'rejected') console.warn('[Navidrome] Server preset boot failed:', navidrome.reason);
-    })
+void bootFolium()
+    .catch(reason => console.error('[Bootstrap] Folium boot failed:', reason))
     .finally(() => {
         // Not in the performance check's window: the cover migration it may start writes through a
         // first-party channel (the main window runs it).

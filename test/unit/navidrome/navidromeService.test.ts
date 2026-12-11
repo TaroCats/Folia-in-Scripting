@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearStableUrlSaltCache, navidromeApi, saveNavidromeConfig } from '@/services/navidromeService';
+import { clearStableUrlSaltCache, navidromeApi } from '@/services/navidromeService';
 import type { NavidromeConfig } from '@/types/navidrome';
 
 // test/unit/navidrome/navidromeService.test.ts
@@ -153,21 +153,6 @@ describe('navidromeService P0 endpoints', () => {
         expect(secondCoverUrl).toBe(firstCoverUrl);
         expect(secondStreamUrl).toBe(firstStreamUrl);
         expect(new URL(otherCoverUrl).searchParams.get('s')).not.toBe(new URL(firstCoverUrl).searchParams.get('s'));
-    });
-
-    it('clears stable media URL salts when config is saved', () => {
-        stubIncrementingCrypto();
-        vi.stubGlobal('localStorage', {
-            getItem: vi.fn(() => null),
-            setItem: vi.fn(),
-            removeItem: vi.fn(),
-        });
-
-        const firstCoverUrl = navidromeApi.getCoverArtUrl(config, 'cover-1', 600);
-        saveNavidromeConfig(config);
-        const secondCoverUrl = navidromeApi.getCoverArtUrl(config, 'cover-1', 600);
-
-        expect(new URL(secondCoverUrl).searchParams.get('s')).not.toBe(new URL(firstCoverUrl).searchParams.get('s'));
     });
 
     it('evicts old stable media URL salts after many unique media URLs', () => {

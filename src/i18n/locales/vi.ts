@@ -1176,7 +1176,6 @@ export default {
       "settings-desktop": { "title": "Cài đặt Desktop", "description": "Mở cài đặt ứng dụng desktop" },
       "settings-sources": { "title": "Cài đặt nguồn", "description": "Mở các nguồn trực tuyến: bật từng nguồn, chỉ dùng để khớp, hoặc tắt" },
       "settings-remote": { "title": "Cài đặt cửa sổ điều khiển", "description": "Mở cài đặt cửa sổ điều khiển: các công tắc và các dòng lời" },
-      "settings-alpha-video-export": { "title": "Xuất video trong suốt", "description": "Chọn ffmpeg dùng để xuất video trong suốt và xem các định dạng nó ghi được" },
       "settings-update-channel": { "title": "Kênh cập nhật", "description": "Chọn kênh phát hành ứng dụng desktop" },
       "desktop-toggle-voice-input-pause": { "title": "Tạm dừng khi nhập giọng nói", "description": "Bật/tắt tự động tạm dừng phát khi nhập bằng giọng nói" },
       "desktop-toggle-prevent-display-sleep": { "title": "Ngăn màn hình ngủ khi đang phát", "description": "Giữ màn hình luôn sáng khi đang phát nhạc" },

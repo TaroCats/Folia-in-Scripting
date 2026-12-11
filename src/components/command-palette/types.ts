@@ -1,5 +1,4 @@
 import type React from 'react';
-import type { StemMixerPreset } from '../../stores/useStemMixerStore';
 import type { LucideIcon } from 'lucide-react';
 import type { SearchKind, SearchReturnView, SearchSource } from '../../stores/useSearchNavigationStore';
 import type { LocalLibraryDisplayCatalog } from '../../services/playbackAdapters';
@@ -16,7 +15,6 @@ import type { LibrarySuiteChromeHandle } from '../../library/core/suite/suiteChr
 import { type SettingsModalInitialTab, type SettingsSubviewId, type VisualizerSettingsSection } from '../../stores/useSettingsModalStore';
 import type { SettingsAnchorId } from '../../utils/settingsAnchorModel';
 import type { LyricStaffAbsorbMode, LyricStaffPolicy } from '../../utils/lyrics/staffCreditsPolicy';
-import type { AudioEqualizerModeId } from '../../utils/audioEqualizer';
 import type { ThemeGenerationSource } from '../../services/themePreferences';
 import type { TransitionMode } from '../../services/automix/transitionStrategy';
 import type { PersonalFmCatalog } from '../../types/personalFm';
@@ -202,19 +200,6 @@ export type CommandPalettePlaybackContext = {
     openAddToPlaylist: () => void;
     /** Whether there is anywhere to put it — see AddToPlaylistHost, which answers this. */
     canAddCurrentSongToPlaylist: boolean;
-    openAudioEqualizer: () => void;
-    applyAudioSoundPreset: (modeId: AudioEqualizerModeId) => void;
-    /**
-     * Whether a mod's equalizer curve is kept, playing or on hold (Folium 1.7 `folium.equalizer`).
-     *
-     * A function rather than a value because a mod puts a curve in place or takes it off with nothing
-     * re-rendering the app to say so: this context is memoised on the values it subscribes to, and the
-     * audio ones are only volume and mute. `isAvailable` is asked each time the palette opens, so a getter
-     * is read fresh.
-     */
-    hasModEqualizerCurve: () => boolean;
-    /** Takes a mod's equalizer curve off (or discards one on hold), back to the listener's own sound. */
-    releaseModEqualizerCurve: () => void;
     runAutoMatchBestLyric: () => Promise<boolean>;
     /** Marks or unmarks the current local song as instrumental (no automatic lyric matching). */
     toggleCurrentSongPureMusicMark: () => Promise<boolean>;
@@ -457,12 +442,6 @@ export type CommandPaletteSettingsContext = {
      * model" for the rest of the session.
      */
     canUseTransitionPerformance: () => boolean;
-    /** 分轨调音台的总开关，读在按下时。 */
-    toggleStemMixer: () => void;
-    /** 套一组强度（原样 / 伴奏 / 只听人声），并打开调音台。 */
-    applyStemMixerPreset: (preset: StemMixerPreset) => void;
-    /** 这台机器的 GPU 分得了：与音效窗口给开关置灰是同一个判断（stemMixerAvailability.ts），读在打开面板时。 */
-    canUseStemMixer: () => boolean;
     /**
      * Whether this desktop build has the HiFi engine (window.electron.hifi). A getter like the
      * other capability checks; the HiFi settings page gates its switch on the same answer.

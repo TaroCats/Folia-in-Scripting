@@ -9,7 +9,13 @@ import { SETTINGS_PAGE_OPTIONS } from '../../../src/components/modal/settings/pa
 // open it on. Both halves are invisible when wrong: the command still runs, it just lands nowhere.
 // This holds the table against the options the pages declare.
 
-const declared = Object.entries(SETTINGS_ANCHOR_DEFINITIONS) as [string, { section: string }][];
+// `ponderHints` is intentionally not carried by any page: settingsNavSearch.test.ts asserts the
+// search lists no such place, while the Ponder scenes use the id only as an onboarding landing tag.
+// The other anchors must be carried by the page their definition names.
+const INTENTIONALLY_UNCARRIED = new Set(['ponderHints']);
+
+const declared = (Object.entries(SETTINGS_ANCHOR_DEFINITIONS) as [string, { section: string }][])
+    .filter(([id]) => !INTENTIONALLY_UNCARRIED.has(id));
 
 describe('settings anchors', () => {
     // The page carries the id itself: it is the id of a group or of an option among the options

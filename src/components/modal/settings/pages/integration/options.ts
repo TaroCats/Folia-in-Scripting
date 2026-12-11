@@ -2,7 +2,7 @@ import { option, type SettingsGroupDef } from '../../kit';
 
 // src/components/modal/settings/pages/integration/options.ts
 // The groups and options of the 连接与集成 page, declared apart from the page so the files that
-// draw its rows name the same ones. The ids other code opens the settings on (navidrome, r2Sync,
+// draw its rows name the same ones. The ids other code opens the settings on (r2Sync,
 // discordRichPresence, scrobbleSettings, obsBrowserSource, lyricApi, stageMode) are rows here.
 
 export const SERVICES: SettingsGroupDef = { id: 'services', titleKey: 'options.settingsHeadingServices' };
@@ -10,10 +10,6 @@ export const STREAMING: SettingsGroupDef = { id: 'streaming', titleKey: 'options
 
 
 export const O = {
-    navidrome: option(SERVICES, 'navidrome', 'navidrome.enable'),
-    navidromeUrl: option(SERVICES, 'navidromeServerUrl', 'navidrome.serverUrl'),
-    navidromeUsername: option(SERVICES, 'navidromeUsername', 'navidrome.username'),
-    navidromePassword: option(SERVICES, 'navidromePassword', 'navidrome.password'),
     sync: option(SERVICES, 'r2Sync', 'options.r2Sync'),
     syncUrl: option(SERVICES, 'r2SyncWorkerUrl', 'options.r2SyncWorkerUrl'),
     syncToken: option(SERVICES, 'r2SyncToken', 'options.r2SyncToken'),

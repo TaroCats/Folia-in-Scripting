@@ -6,9 +6,6 @@ import { getCacheUsageByCategory, clearCacheByCategory } from '../../services/db
 import { forgetSettledDrumHits } from '../../services/analysis/drumHits';
 import { clearBalanceRuntime } from '../../services/volumeBalance/balanceRecords';
 import { DualTheme, StageStatus, StageSource, Theme, ThemeMode, type NowPlayingConnectionStatus, type ReplayGainMode } from '../../types';
-import { getNavidromeConfig, saveNavidromeConfig, clearNavidromeConfig, hashPassword, navidromeApi, setNavidromeEnabled, getCachedNavidromeServerProfile, refreshNavidromeServerProfile, getNavidromeConfigOrigin, dismissNavidromeServerPreset } from '../../services/navidromeService';
-import { fetchNavidromeServerPreset, markNavidromeConfigAsPresetIfMatching, restoreNavidromeServerPreset } from '../../services/navidromeServerPreset';
-import { NavidromeConfig, NavidromeServerProfile } from '../../types/navidrome';
 import VisPlayground from '../visualizer/window/VisPlayground';
 import { useVisualizerTunings } from '../visualizer/useVisualizerTunings';
 import ThemePark from './ThemePark';
@@ -60,7 +57,6 @@ import { selectPlayerChromeSettingsSnapshot, usePlayerChromeSettingsStore } from
 import { selectThemeSettingsSnapshot, useThemeSettingsStore } from '../../stores/useThemeSettingsStore';
 import { selectDesktopSettingsSnapshot, useDesktopSettingsStore } from '../../stores/useDesktopSettingsStore';
 import { useSettingsModalStore } from '../../stores/useSettingsModalStore';
-import { setNavidromeEnabledState, useLibraryStore } from '../../stores/useLibraryStore';
 
 const DEFAULT_OPENAI_TEMPERATURE = '0.7';
 
@@ -89,7 +85,6 @@ interface SettingsModalProps {
     themeGenerationSource: ThemeGenerationSource;
     onChangeThemeGenerationSource: (source: ThemeGenerationSource) => void;
     onToggleSongThemeAutoGenerate: (enabled: boolean) => void;
-    onToggleNavidrome?: (enabled: boolean) => void;
     loadLyricFilterPreview: () => Promise<LyricData | null>;
     currentLyrics: LyricData | null;
     lyricCurrentTime: MotionValue<number>;
@@ -152,7 +147,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     themeGenerationSource,
     onChangeThemeGenerationSource,
     onToggleSongThemeAutoGenerate,
-    onToggleNavidrome,
     loadLyricFilterPreview,
     currentLyrics,
     lyricCurrentTime,
@@ -701,122 +695,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     const handleOpenChinaDownload = () => openOutsideLink(QUARK_DOWNLOAD_URL);
     const handleOpenBaiduDownload = () => openOutsideLink(BAIDU_DOWNLOAD_URL);
 
-    // Navidrome Settings State
-    // One truth: this used to be a second copy kept in step with App.tsx's by hand.
-    const navidromeEnabled = useLibraryStore(state => state.navidromeEnabled);
-    const [navidromeUrl, setNavidromeUrl] = useState('');
-    const [navidromeUsername, setNavidromeUsername] = useState('');
-    const [navidromePassword, setNavidromePassword] = useState('');
-    const [navidromeTestStatus, setNavidromeTestStatus] = useState<'idle' | 'testing' | 'success' | 'failed'>('idle');
-    const [navidromeConfigured, setNavidromeConfigured] = useState(false);
-    const [navidromeServerProfile, setNavidromeServerProfile] = useState<NavidromeServerProfile | null>(null);
-    // Docker 部署预置了凭据时，手动配置可以随时切回预置。
-    const [navidromePresetAvailable, setNavidromePresetAvailable] = useState(false);
-    const [navidromeUsesPreset, setNavidromeUsesPreset] = useState(false);
-    const [navidromeRestoreFailed, setNavidromeRestoreFailed] = useState(false);
-    const [navidromeRestoring, setNavidromeRestoring] = useState(false);
-
-    // Load Navidrome config on mount
-    useEffect(() => {
-        const config = getNavidromeConfig();
-        if (config) {
-            setNavidromeUrl(config.serverUrl);
-            setNavidromeUsername(config.username);
-            setNavidromeConfigured(true);
-            setNavidromeServerProfile(getCachedNavidromeServerProfile());
-            setNavidromeUsesPreset(getNavidromeConfigOrigin() === 'server');
-        }
-
-        let cancelled = false;
-        void fetchNavidromeServerPreset().then((preset) => {
-            if (!cancelled) setNavidromePresetAvailable(Boolean(preset));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    const refreshServerProfile = (config: NavidromeConfig) => {
-        void refreshNavidromeServerProfile(config)
-            .then(setNavidromeServerProfile)
-            .catch((error) => {
-                console.warn('[Settings] Failed to refresh Navidrome server profile:', error);
-                setNavidromeServerProfile(null);
-            });
-    };
-
-    // Test Navidrome connection
-    const testNavidromeConnection = async () => {
-        if (!navidromeUrl || !navidromeUsername || !navidromePassword) {
-            setNavidromeTestStatus('failed');
-            return;
-        }
-
-        setNavidromeTestStatus('testing');
-        const config: NavidromeConfig = {
-            serverUrl: navidromeUrl.replace(/\/$/, ''), // Remove trailing slash
-            username: navidromeUsername,
-            passwordHash: hashPassword(navidromePassword)
-        };
-
-        const success = await navidromeApi.ping(config);
-        if (success) {
-            // 先按手动配置立刻存下，不让预置请求挡住保存；填的正好是预置的话，预置返回后再改标。
-            saveNavidromeConfig(config);
-            setNavidromeConfigured(true);
-            setNavidromeUsesPreset(false);
-            setNavidromeTestStatus('success');
-            refreshServerProfile(config);
-            void markNavidromeConfigAsPresetIfMatching(config).then((marked) => {
-                if (marked) setNavidromeUsesPreset(true);
-            });
-        } else {
-            setNavidromeTestStatus('failed');
-        }
-    };
-
-    // Toggle Navidrome enabled
-    const handleToggleNavidromeEnabled = (enabled: boolean) => {
-        setNavidromeEnabled(enabled);
-        setNavidromeEnabledState(enabled);
-        if (onToggleNavidrome) {
-            onToggleNavidrome(enabled);
-        }
-    };
-
-    // Clear Navidrome config
-    const handleClearNavidrome = () => {
-        clearNavidromeConfig();
-        dismissNavidromeServerPreset();
-        setNavidromeUrl('');
-        setNavidromeUsername('');
-        setNavidromePassword('');
-        setNavidromeConfigured(false);
-        setNavidromeUsesPreset(false);
-        setNavidromeServerProfile(null);
-        setNavidromeTestStatus('idle');
-    };
-
-    // Drop the manual config and go back to the Docker preset
-    const handleRestoreNavidromePreset = async () => {
-        if (navidromeRestoring) return;
-        setNavidromeRestoreFailed(false);
-        setNavidromeRestoring(true);
-        const config = await restoreNavidromeServerPreset().finally(() => setNavidromeRestoring(false));
-        if (!config) {
-            setNavidromeRestoreFailed(true);
-            return;
-        }
-        setNavidromeUrl(config.serverUrl);
-        setNavidromeUsername(config.username);
-        setNavidromePassword('');
-        setNavidromeConfigured(true);
-        setNavidromeUsesPreset(true);
-        setNavidromeTestStatus('idle');
-        setNavidromeServerProfile(getCachedNavidromeServerProfile());
-        refreshServerProfile(config);
-    };
-
     const formatBytes = (bytes: number) => {
         if (bytes === 0) return '0 B';
         const k = 1024;
@@ -1090,26 +968,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 onReplayGainModeChange,
             },
             integration: {
-                navidrome: {
-                    navidromeConfigured,
-                    navidromeEnabled,
-                    navidromePassword,
-                    navidromeServerProfile,
-                    navidromeTestStatus,
-                    navidromeUrl,
-                    navidromeUsername,
-                    navidromeCanRestorePreset: navidromePresetAvailable && !navidromeUsesPreset,
-                    navidromeRestoreFailed,
-                    navidromeRestoring,
-                    navidromeUsesPreset,
-                    onRestoreNavidromePreset: handleRestoreNavidromePreset,
-                    onClearNavidrome: handleClearNavidrome,
-                    onToggleNavidrome: handleToggleNavidromeEnabled,
-                    setNavidromePassword,
-                    setNavidromeUrl,
-                    setNavidromeUsername,
-                    testNavidromeConnection,
-                },
                 discord: {
                     enabled: electronSettings.DISCORD_RICH_PRESENCE_ENABLED,
                     onToggle: handleToggleDiscordPresence,

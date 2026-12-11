@@ -238,7 +238,6 @@ export const SETTING_DESTINATIONS: Readonly<Record<string, SettingDestination>> 
     'folia_netease_scrobble': bundle('playback', 'boolean'),
     'local_replaygain_mode': bundle('playback', 'string'),
     'queue_add_behavior': bundle('playback', 'string'),
-    'folia_audio_equalizer_mod_curve': bundle('playback', 'json'),
     'folia_transition_mode': bundle('playback', 'string'),
     'folia_transition_animation': bundle('playback', 'boolean'),
     'folia_transition_animation_card': bundle('playback', 'boolean'),
@@ -252,10 +251,7 @@ export const SETTING_DESTINATIONS: Readonly<Record<string, SettingDestination>> 
     'folia_hifi_dsd_mode': bundle('playback', 'string'),
     'folia_hifi_software_volume': bundle('playback', 'boolean'),
     'folia_hifi_navidrome': bundle('playback', 'boolean'),
-    'audio_equalizer_settings': bundle('playback', 'json', { note: 'the ten-band equalizer model' }),
     'folia_shuffle_round_no_repeat': bundle('playback', 'boolean'),
-    'folia_stem_mixer_enabled': bundle('playback', 'boolean'),
-    'folia_stem_mixer_gains': bundle('playback', 'json', { note: 'per-stem gain of the mixer' }),
 
     // 快捷操作
     'custom_shortcut_command': bundle('interaction', 'string'),
@@ -291,8 +287,6 @@ export const SETTING_DESTINATIONS: Readonly<Record<string, SettingDestination>> 
     'open_player_on_launch': bundle('desktop', 'boolean'),
     'ui_zoom_enabled': bundle('desktop', 'boolean'),
     'ui_zoom_step': bundle('desktop', 'string', { note: 'one of the fixed interface scale percentages' }),
-    // The remote window's own background look; it keeps it in its own storage, not the main process.
-    'remote_background_mode': bundle('desktop', 'string'),
 
     // 性能与动效
     'reduce_motion_follow_system': bundle('graphics', 'boolean'),
@@ -470,10 +464,7 @@ export const SETTING_DESTINATIONS: Readonly<Record<string, SettingDestination>> 
     'netease_cookie': local('a sign-in cookie (an older name, migrated under online_provider:netease:)'),
     'netease_anonymous_cookie': local('an anonymous session cookie (an older name, migrated under online_provider:netease:)'),
     'navidrome_config': local('a Navidrome server address and sign-in'),
-    'navidrome_config_origin': local('where this install\u2019s Navidrome server came from'),
     'navidrome_enabled': local('whether this install is connected to a Navidrome server'),
-    'navidrome_server_profile': local('what this install\u2019s Navidrome server reported about itself'),
-    'navidrome_server_preset_dismissed': local('one-time confirmation, not a preference'),
     'folia_ytm_account': local('the YouTube Music account this install is signed in to'),
     'folia_folium_account_salt_v1': local('a random salt of this install, used to key mod accounts'),
     // 同步：本机的同步配置与状态，各台机器各有一份
@@ -484,7 +475,6 @@ export const SETTING_DESTINATIONS: Readonly<Record<string, SettingDestination>> 
     'folia_sync_theme_watermark_v1': local('sync state of this install'),
     // 本机设备
     'audio_output_device_label': local('display name of this machine\u2019s output device'),
-    'remote_video_export_preset_values': local('window sizes for recording, chosen for this machine\u2019s screen'),
     // 开发者与诊断
     'console_log_capture': local('a diagnostics switch of this install'),
     'console_log_filters': local('a diagnostics filter of this install'),

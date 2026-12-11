@@ -183,7 +183,6 @@ describe('ponder registry', () => {
             'pinned-commands-settings': new Set(['palette-preview']),
             'replay-gain-settings': new Set(['panel-mirror']),
             'import-export-settings': new Set(['import-plan']),
-            'audio-equalizer': new Set(['custom-written']),
             'vis-playground': new Set(['hotspots-visible', 'section-background', 'section-common', 'section-subtitle']),
             'theme-park': new Set(['save-blocked']),
             'lyric-export': new Set(['running']),

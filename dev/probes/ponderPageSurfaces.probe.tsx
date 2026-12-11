@@ -84,8 +84,6 @@ const ENTRIES: Array<{ id: string; target: PonderTargetId; scene: number }> = [
     { id: 'replay-gain-mirror', target: 'replay-gain-settings', scene: 1 },
     { id: 'import-export-scope', target: 'import-export-settings', scene: 0 },
     { id: 'import-export-confirm', target: 'import-export-settings', scene: 2 },
-    { id: 'audio-equalizer-presets', target: 'audio-equalizer', scene: 0 },
-    { id: 'audio-equalizer-write', target: 'audio-equalizer', scene: 1 },
     { id: 'vis-playground-layout', target: 'vis-playground', scene: 0 },
     { id: 'vis-playground-hotspots', target: 'vis-playground', scene: 1 },
     { id: 'vis-playground-common', target: 'vis-playground', scene: 2 },

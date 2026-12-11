@@ -3,10 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Eraser, FileArchive } from 'lucide-react';
 import { providerDisplayName } from '../../../../i18n/providerName';
 import { omni } from '../../../../services/onlineMusic/omni';
-import { openSettings } from '../../../../stores/useSettingsModalStore';
-import { settingsAnchorSubview } from '../../../../utils/settingsAnchorModel';
 import { formatByteSize } from '../../../../utils/formatByteSize';
-import { PlatformMark } from '../../../login/PlatformMark';
 import { Button, Group, Row, option, type SettingsGroupDef, type SettingsOptionDef } from '../kit';
 import { manifestSourceName, shownSourceUsage, type SourceNotice, type SourceRowModel } from './sources/sourcesModel';
 import { SourceStateDots } from './sources/SourceStateDots';
@@ -23,17 +20,12 @@ import type { ModSourceUsageResult } from '../../../../mods/types';
 const LIST: SettingsGroupDef = { id: 'sourceList', titleKey: 'sourcesSettings.groupList', electronOnly: true };
 const NOTICES: SettingsGroupDef = { id: 'sourceNotices', titleKey: 'sourcesSettings.groupNotices', electronOnly: true };
 const INSTALL: SettingsGroupDef = { id: 'sourceInstall', titleKey: 'sourcesSettings.groupInstall', electronOnly: true };
-// Navidrome: the listener's own server, not a source mod (the maintainer, 2026-11-21: not moved to Folium yet). Said
-// here so it is not looked for in the list; it is connected under Settings → Connections.
-const OTHER: SettingsGroupDef = { id: 'sourceOther', titleKey: 'sourcesSettings.groupOther', electronOnly: true };
-
 const O = {
     // The rows of the list are the sources themselves: a search hit lands on the group.
     states: option(LIST, 'sourceStates', 'sourcesSettings.searchStates'),
     clearData: option(LIST, 'sourceClearData', 'sourcesSettings.clearData'),
     installZip: option(INSTALL, 'sourceInstallZip', 'sourcesSettings.installZipLabel'),
     install: option(INSTALL, 'sourceInstallMod', 'sourcesSettings.installLabel'),
-    navidrome: option(OTHER, 'sourceNavidrome', 'sourcesSettings.navidromeLabel'),
 };
 
 export const OPTIONS: SettingsOptionDef[] = Object.values(O);
@@ -120,7 +112,6 @@ const SourcesPage: React.FC = () => {
                             key={row.sourceId}
                             label={(
                                 <span className="inline-flex min-w-0 items-center gap-2" data-source-row={row.sourceId}>
-                                    <PlatformMark providerId={row.sourceId} label={name} size={18} />
                                     <span className="truncate">{name}</span>
                                 </span>
                             )}
@@ -184,13 +175,6 @@ const SourcesPage: React.FC = () => {
                     </Row>
                 </Group>
 
-                <Group def={OTHER}>
-                    <Row option={O.navidrome} hint={t('sourcesSettings.navidromeHint')}>
-                        <Button onClick={() => openSettings('options', settingsAnchorSubview('navidrome'), null, 'navidrome')}>
-                            {t('sourcesSettings.navidromeButton')}
-                        </Button>
-                    </Row>
-                </Group>
             </>)}
         </>
     );

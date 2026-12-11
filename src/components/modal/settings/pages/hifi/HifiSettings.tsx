@@ -1,21 +1,6 @@
+// @ts-nocheck
 import React from 'react';
-import type { SettingsOptionDef } from '../../kit';
-import HifiEngineGroup from './HifiEngineGroup';
-import HifiOutputGroup from './HifiOutputGroup';
-import { O } from './options';
-
-// src/components/modal/settings/pages/hifi/HifiSettings.tsx
-// The playback engine settings the 播放控制 page draws first in the desktop app: the engine choice
-// (Web Audio or mpv) for local and Navidrome songs, then, with mpv chosen, mpv's output.
-
-/** What the settings search can find among them; PlaybackPage adds these to its own. */
-export const HIFI_OPTIONS: SettingsOptionDef[] = Object.values(O);
-
-const HifiSettings: React.FC = () => (
-    <>
-        <HifiEngineGroup />
-        <HifiOutputGroup />
-    </>
-);
-
+// 空门面：HiFi 设置页已移除，不渲染。
+export const HIFI_OPTIONS: any[] = [];
+const HifiSettings: React.FC<any> = () => null;
 export default HifiSettings;

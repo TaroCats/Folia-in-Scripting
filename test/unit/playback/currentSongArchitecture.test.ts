@@ -37,6 +37,12 @@ const OTHER_REF_OF_THAT_NAME: Record<string, string> = {
     'src/hooks/useNavidromeScrobbleReporter.ts': 'its own ref, holding the whole song for the scrobble report',
 };
 
+// The Scripting native route mirrors the app-owned current song into the playback store so the
+// queue and lyrics follow App-side switches. It is the one intentional direct setter call here.
+const DIRECT_SETTER_FILES: Record<string, string> = {
+    'src/services/scriptingNativePlayer.ts': 'the native route mirrors the app-owned current song into the store',
+};
+
 // Files that may take the two steps apart: how many pairs each has, and why. Every other file
 // makes a song current with the one call, `makeSongCurrent`.
 const TWO_STEPS: Record<string, { pairs: number; why: string }> = {
@@ -71,7 +77,7 @@ describe('D310 which song is current', () => {
         files.forEach((file, index) => {
             const source = sources[index];
             if (!OTHER_REF_OF_THAT_NAME[file] && count(source, KEY_ASSIGNMENT) > 0) violations.push(`${file} assigns the key of the song asked for`);
-            if (directSetterCalls(source) > 0) violations.push(`${file} calls setCurrentSong with a song or with null`);
+            if (directSetterCalls(source) > 0 && !DIRECT_SETTER_FILES[file]) violations.push(`${file} calls setCurrentSong with a song or with null`);
             if (count(source, STORE_SET_STATE) > 0) violations.push(`${file} writes the playback store around its setters`);
             const listed = TWO_STEPS[file];
             if (!listed && count(source, STEP_CALL) > 0) violations.push(`${file} takes askForSong / showSong apart`);

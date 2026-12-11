@@ -1176,7 +1176,6 @@ export default {
       "settings-desktop": { "title": "Pengaturan desktop", "description": "Buka pengaturan aplikasi desktop" },
       "settings-sources": { "title": "Pengaturan sumber", "description": "Buka sumber online: aktifkan masing-masing, gunakan hanya untuk pencocokan, atau nonaktifkan" },
       "settings-remote": { "title": "Pengaturan Jendela Remote", "description": "Buka pengaturan jendela Remote: sakelar dan baris liriknya" },
-      "settings-alpha-video-export": { "title": "Ekspor video transparan", "description": "Pilih ffmpeg untuk ekspor video transparan dan lihat format yang bisa ditulisnya" },
       "settings-update-channel": { "title": "Saluran pembaruan", "description": "Pilih saluran rilis aplikasi desktop" },
       "desktop-toggle-voice-input-pause": { "title": "Jeda input suara", "description": "Alihkan jeda pemutaran saat input suara aktif" },
       "desktop-toggle-prevent-display-sleep": { "title": "Cegah layar tidur saat pemutaran", "description": "Jaga layar tetap menyala selama musik diputar" },

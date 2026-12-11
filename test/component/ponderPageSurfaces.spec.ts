@@ -513,20 +513,8 @@ test('那四组各自的结果层真的演出来了', async ({ page }) => {
 });
 
 test('对话框与两块整屏编辑器：锚点落在合成界面的真实元素上', async ({ page }) => {
-    await page.locator('[data-probe-open="audio-equalizer-presets"]').click();
-    let stage = page.locator('[data-testid="ponder-stage"]');
-    await expect(stage).toBeVisible();
-    await settled(stage);
-    await expectAligned(stage, 'presets', '[data-ponder-eq-presets]');
-    await expectAligned(stage, 'customSlots', '[data-ponder-eq-custom-slots]');
-    // 拖的是这一根，锚点必须正好压在它身上 —— 差一根就等于指着旁边那根说话。
-    await expectAligned(stage, 'bandFader', '[data-ponder-eq-band-target]');
-    await expectAligned(stage, 'noiseBadge', '[data-ponder-eq-noise-badge]');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(500);
-
     await page.locator('[data-probe-open="vis-playground-layout"]').click();
-    stage = page.locator('[data-testid="ponder-stage"]');
+    let stage = page.locator('[data-testid="ponder-stage"]');
     await expect(stage).toBeVisible();
     await settled(stage);
     await expectAligned(stage, 'preview', '[data-ponder-playground-preview]');
@@ -548,19 +536,9 @@ test('对话框与两块整屏编辑器：锚点落在合成界面的真实元�
 });
 
 test('那三处的结果层真的换上来了', async ({ page }) => {
-    // 「拖一根就换槽」「热区悬停才显形」「保存灰着、名字在另一页」——
-    // 三句话都只在结果层上成立。
-    await page.locator('[data-probe-open="audio-equalizer-write"]').click();
-    let stage = page.locator('[data-testid="ponder-stage"]');
-    await expect(stage.locator('[data-ponder-surface-state="custom-written"]')).toHaveCSS('opacity', '1', { timeout: 12000 });
-    // 换槽的证据：选中态从内置那排挪到了自定义那两颗上。
-    await expect(stage.locator('[data-ponder-eq-custom-slots-after] [data-ponder-eq-chip-selected]')).toHaveCount(1);
-    await expect(stage.locator('[data-ponder-eq-presets-after] [data-ponder-eq-chip-selected]')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(500);
-
+    // 「热区悬停才显形」「保存灰着、名字在另一页」——两句都只在结果层上成立。
     await page.locator('[data-probe-open="vis-playground-hotspots"]').click();
-    stage = page.locator('[data-testid="ponder-stage"]');
+    let stage = page.locator('[data-testid="ponder-stage"]');
     await expect(stage.locator('[data-ponder-surface-state="hotspots-visible"]')).toHaveCSS('opacity', '1', { timeout: 12000 });
     await expect(stage.locator('[data-ponder-playground-hotspot-shown]')).toHaveCount(3);
     await page.keyboard.press('Escape');

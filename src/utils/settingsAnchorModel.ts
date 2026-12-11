@@ -45,10 +45,6 @@ export const SETTINGS_ANCHOR_DEFINITIONS = {
     lyrics: { section: 'lyrics' },
     scrobbleSettings: { section: 'integration' },
 
-    // pages/hifi/ on pages/PlaybackPage (desktop app only); the mpv output group only while mpv is the engine.
-    hifiEngine: { section: 'playback' },
-    hifiOutput: { section: 'playback' },
-
     // pages/GeneralPage, and the pinned commands on pages/InteractionPage
     languageSettings: { section: 'general' },
     ponderHints: { section: 'general' },
@@ -69,7 +65,6 @@ export const SETTINGS_ANCHOR_DEFINITIONS = {
     obsBrowserSource: { section: 'integration' },
     lyricApi: { section: 'integration' },
     stageMode: { section: 'integration' },
-    navidrome: { section: 'integration' },
 
     // pages/StoragePage, and the sync server on pages/IntegrationPage
     cacheDetails: { section: 'storage' },
@@ -87,11 +82,6 @@ export const SETTINGS_ANCHOR_DEFINITIONS = {
     wallpaperMode: { section: 'desktop' },
     updateCheck: { section: 'general' },
 
-    // pages/RemotePage (desktop app only)
-    remoteControl: { section: 'remote' },
-    remoteLyrics: { section: 'remote' },
-    alphaVideoExport: { section: 'remote' },
-
     // pages/GraphicsPage; the render GPU row only in the Windows desktop app.
     graphicsPerformance: { section: 'graphics' },
     graphicsMotion: { section: 'graphics' },
@@ -101,7 +91,6 @@ export const SETTINGS_ANCHOR_DEFINITIONS = {
     // pages/SourcesPage (desktop app only)
     sourceList: { section: 'sources' },
     sourceInstall: { section: 'sources' },
-    sourceOther: { section: 'sources' },
 
     // pages/ModsPage
     modSystem: { section: 'mods' },

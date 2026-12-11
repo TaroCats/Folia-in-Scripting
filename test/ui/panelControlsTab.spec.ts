@@ -245,18 +245,6 @@ test('steps straight through sonnet without an interstitial dialog', async ({ pa
     await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('closes the audio effect dialog with Escape', async ({ page }) => {
-    await openControlsTab(page);
-
-    await page.getByRole('button', { name: '音频效果器', exact: true }).click();
-    // 面板上那一块也叫这个名字，所以按窗口的标题找。
-    const equalizerTitle = page.getByRole('heading', { name: '音频效果器', exact: true });
-    await expect(equalizerTitle).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(equalizerTitle).toBeHidden();
-});
-
 test('cycles the open panel tabs with Tab and wraps around', async ({ page }) => {
     await openControlsTab(page);
 

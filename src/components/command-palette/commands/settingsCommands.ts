@@ -173,8 +173,7 @@ export const settingsCommands: CommandPaletteCommand[] = [
         context => context.settings.toggleKeepProviderWordTiming(),
     ),
     createSettingsAnchorCommand('settings-local-lyric-format-order', 'Local lyric file format priority', 'Choose which format wins when a track has several lyric files', ['lyric format priority', 'lyric file order', 'lrc ttml priority', '本地歌词文件格式优先级', '歌词格式', '格式优先级', 'geciwenjiangeshi', 'gcgsyxj'], 'localLyricFormatOrder'),
-    createSettingsCommand('settings-integration', 'Integration settings', 'Open Stage, Now Playing, and Navidrome settings', ['integration', 'stage', 'now playing', 'navidrome settings', '集成', '连接'], 'options', 'integration'),
-    createSettingsAnchorCommand('settings-navidrome', 'Navidrome server', 'Jump to the Navidrome server connection', ['navidrome', 'subsonic', 'music server', '音乐服务器'], 'navidrome'),
+    createSettingsCommand('settings-integration', 'Integration settings', 'Open Stage and Now Playing settings', ['integration', 'stage', 'now playing', '集成', '连接'], 'options', 'integration'),
     createSettingsAnchorCommand('settings-stage-mode', 'Stage mode', 'Jump to the Stage external player settings', ['stage', 'external player', '舞台模式'], 'stageMode'),
     {
         id: 'automix-toggle',
@@ -187,43 +186,6 @@ export const settingsCommands: CommandPaletteCommand[] = [
             return true;
         },
     },
-    // 分轨调音台（音效窗口里的一节）：开关和三组强度；GPU 分不了的机器上不出现，与窗口置灰同一个判断。
-    createToggleCommand(
-        'stem-mixer-toggle',
-        'settings',
-        'Stem mixer',
-        'Turn the live four-stem mixer on or off',
-        ['stems', 'stem separation', 'demucs', 'remix', '分轨', '调音台', '音轨分离'],
-        context => context.settings.toggleStemMixer(),
-        { isAvailable: context => (context ? context.settings.canUseStemMixer() : true) },
-    ),
-    createToggleCommand(
-        'stem-mixer-karaoke',
-        'settings',
-        'Stem mixer: karaoke',
-        'Take the vocals out of the playing song',
-        ['karaoke', 'instrumental', 'no vocals', 'stem mixer', '伴奏', '去人声', '分轨调音台'],
-        context => context.settings.applyStemMixerPreset('karaoke'),
-        { isAvailable: context => (context ? context.settings.canUseStemMixer() : true) },
-    ),
-    createToggleCommand(
-        'stem-mixer-vocals',
-        'settings',
-        'Stem mixer: vocals only',
-        'Keep only the vocals of the playing song',
-        ['vocals only', 'acapella', 'voice', 'stem mixer', '只听人声', '清唱', '人声', '分轨调音台'],
-        context => context.settings.applyStemMixerPreset('vocals'),
-        { isAvailable: context => (context ? context.settings.canUseStemMixer() : true) },
-    ),
-    createToggleCommand(
-        'stem-mixer-reset',
-        'settings',
-        'Stem mixer: as recorded',
-        'Put all four stems back to 1.0x',
-        ['reset stems', 'as recorded', 'stem mixer', '原样', '复位', '分轨调音台'],
-        context => context.settings.applyStemMixerPreset('reset'),
-        { isAvailable: context => (context ? context.settings.canUseStemMixer() : true) },
-    ),
     {
         id: 'transition-mode-crossfade',
         isAvailable: context => (context ? context.settings.transitionMode !== 'crossfade' : true),
@@ -575,15 +537,6 @@ export const settingsCommands: CommandPaletteCommand[] = [
     },
     // 用 anchor 版而不是 createSettingsCommand：后者只认页面，落在「通用」页顶部，
     // 而槽位选择器在这一页的底部界面那一节里，跳过去等于没跳。
-    // The transparent export's ffmpeg (found, chosen by hand, or none) sits at the bottom of the Remote Control page.
-    createSettingsAnchorCommand(
-        'settings-alpha-video-export',
-        'Transparent video export',
-        'Choose the ffmpeg the transparent video export uses and see which formats it can write',
-        ['ffmpeg', 'transparent video', 'alpha', 'prores', 'vp9', 'export video', '透明视频导出', '透明导出', '选择 ffmpeg', '带透明通道'],
-        'alphaVideoExport',
-        { platform: ['electron'] },
-    ),
     createSettingsAnchorCommand(
         'settings-player-control-slots',
         'Player button slots',

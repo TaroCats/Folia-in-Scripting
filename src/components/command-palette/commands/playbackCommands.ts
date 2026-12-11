@@ -8,13 +8,12 @@ import { fmModeCommand } from './fmModeCommand';
 import { stationModeCommand } from './stationModeCommand';
 import { recommendationPreferencesCommand } from './recommendationPreferencesCommand';
 import type { CommandPaletteCommand, CommandPaletteContext } from '../types';
-import { createToggleCommand, createReplayGainCommand, createSoundPresetCommand, defineCommand } from '../commandFactories';
+import { createToggleCommand, createReplayGainCommand } from '../commandFactories';
 import { canShuffleQueue } from '../../../utils/playbackNeighbors';
 import { undoFoliumQueueReplace, useFoliumQueueUndoStore } from '../../../mods/runtime/queue/queueReplaceUndo';
 
 // src/components/command-palette/commands/playbackCommands.ts
-// Commands in the `playback` group: transport, queue, volume, Personal FM mode, ReplayGain, and
-// sound presets.
+// Commands in the `playback` group: transport, queue, volume, Personal FM mode and ReplayGain.
 
 /** One press of volume up or down, as a fraction of full volume. */
 const VOLUME_STEP = 0.05;
@@ -47,43 +46,6 @@ export const playbackCommands: CommandPaletteCommand[] = [
     createReplayGainCommand('track', 'ReplayGain: Track mode', 'Apply per-track ReplayGain adjustment', ['replaygain track', 'track gain', 'single track gain', '单曲增益', '单曲 replaygain']),
     createReplayGainCommand('album', 'ReplayGain: Album mode', 'Apply album ReplayGain adjustment', ['replaygain album', 'album gain', '专辑增益', '专辑 replaygain']),
     createReplayGainCommand('auto', 'ReplayGain: Smart balance', 'Measure each song’s loudness and turn the loud ones down to match', ['volume balance', 'loudness normalization', 'replaygain auto', '智能平衡', '音量平衡', '响度平衡']),
-    {
-        id: 'playback-equalizer',
-        // It opens the controls panel tab to reach the equalizer, so it needs the player surface.
-        scope: 'player-surface',
-        executeShortcut: 'e',
-        group: 'playback',
-        title: 'Audio effects',
-        description: 'Open the equalizer and effect chain',
-        keywords: ['equalizer', 'audio equalizer', 'eq', '10 band eq', 'effect chain', '均衡器', '音频均衡器', '十段均衡器', '音效', '效果器', 'jhh', 'ypjhh'],
-        execute: (_input, context) => {
-            context.panel.setPanelTab('controls');
-            context.panel.setIsPanelOpen(true);
-            context.playback.openAudioEqualizer();
-            return true;
-        },
-    },
-    createSoundPresetCommand('flat', 'Sound: Level', 'Clear the equalizer and every effect', ['flat', 'reset audio effects', '水平', '关闭音效']),
-    createSoundPresetCommand('lofi', 'Sound: Lo-Fi', 'Filtered, crushed and wobbly with vinyl noise', ['lofi', 'lo-fi', 'low fidelity', '低保真']),
-    createSoundPresetCommand('radio', 'Sound: Radio', 'Narrow band, nearly mono broadcast tone', ['radio', 'am radio', 'telephone', '收音机', '广播']),
-    createSoundPresetCommand('hall', 'Sound: Hall', 'Wide stereo image with reverb space', ['hall', 'reverb', 'space', '大厅', '混响', '空间', 'daating']),
-    createSoundPresetCommand('vocal', 'Sound: Vocal', 'Lift the voice range and tighten dynamics', ['vocal', 'voice', '人声']),
-    createSoundPresetCommand('bass', 'Sound: Bass boost', 'Heavier low end with extra punch', ['bass boost', 'bass', '低音增强', '重低音']),
-    createSoundPresetCommand('custom1', 'Sound: Custom 1', 'Apply the first saved custom sound', ['custom 1', 'custom sound 1', '自定义 1', '自定义音效1', 'zidingyi1', 'zdy1']),
-    createSoundPresetCommand('custom2', 'Sound: Custom 2', 'Apply the second saved custom sound', ['custom 2', 'custom sound 2', '自定义 2', '自定义音效2', 'zidingyi2', 'zdy2']),
-    // Folium 1.7: offered only while a mod's equalizer curve is kept, playing or on hold.
-    defineCommand({
-        id: 'playback-sound-mod-curve-release',
-        group: 'playback',
-        title: 'Sound: Back to my own',
-        description: 'Take off the equalizer curve a mod put in place',
-        keywords: ['mod curve', 'restore sound', 'my sound', '模组曲线', '换回音效', '我的音效'],
-        isAvailable: context => context?.playback.hasModEqualizerCurve() ?? false,
-        execute: (_input, context) => {
-            context.playback.releaseModEqualizerCurve();
-            return true;
-        },
-    }),
     {
         id: 'playback-play',
         group: 'playback',

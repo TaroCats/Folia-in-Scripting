@@ -1176,7 +1176,6 @@ export default {
       "settings-desktop": { "title": "桌面端设置", "description": "打开桌面应用设置" },
       "settings-sources": { "title": "音源设置", "description": "打开在线音源：逐个启用、只用于匹配或停用" },
       "settings-remote": { "title": "妙控窗设置", "description": "打开妙控窗的设置：窗口开关和歌词行" },
-      "settings-alpha-video-export": { "title": "透明视频导出", "description": "选择透明视频导出用的 ffmpeg，查看它能写哪些透明格式" },
       "settings-update-channel": { "title": "更新通道", "description": "选择桌面端发布通道" },
       "desktop-toggle-voice-input-pause": { "title": "语音输入时暂停", "description": "切换语音输入时自动暂停播放" },
       "desktop-toggle-prevent-display-sleep": { "title": "播放时阻止休眠", "description": "播放音乐时保持显示器唤醒" },
