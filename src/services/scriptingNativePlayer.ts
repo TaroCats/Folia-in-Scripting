@@ -59,6 +59,13 @@ export type ScriptingTrack = {
   /** Cover URL forwarded to the native side so it can cache the cover for the system Now Playing panel. */
   artwork?: string;
   position: number;
+  /**
+   * Playback intent. Pass `shouldAutoPlayRef.current`: a session restore at boot with
+   * autoPlayOnLaunch off carries false so the engine only preloads the source (cover, duration,
+   * lyrics, progress all render) and stays paused until the user actually presses play. Every
+   * explicit play / skip carries true. Omitted -> native defaults to true for compatibility.
+   */
+  autoplay?: boolean;
   /** Kept when a local file is exported, so AVPlayer can infer the format from the extension. */
   fileName?: string;
 };
@@ -120,6 +127,7 @@ async function loadLocalTrack(track: ScriptingTrack): Promise<void> {
     album: track.album,
     artwork: track.artwork,
     position: track.position,
+    autoplay: track.autoplay !== false,
   });
   // 48 KiB of raw bytes stays well below WKWebView's single-message budget after base64.
   const chunkSize = 48 * 1024;
@@ -156,6 +164,7 @@ export async function loadScriptingTrack(track: ScriptingTrack): Promise<void> {
     album: track.album,
     artwork: track.artwork,
     position: track.position,
+    autoplay: track.autoplay !== false,
   });
 }
 

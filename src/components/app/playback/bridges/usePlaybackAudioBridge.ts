@@ -272,6 +272,12 @@ export function usePlaybackAudioBridge({
             if (previousAudioSrcRef.current === audioSrc) return;
             previousAudioSrcRef.current = audioSrc;
             usePlaybackStore.getState().setPlaybackRoute('scripting');
+            // Carry the real playback intent into the native engine. A boot-time session restore
+            // leaves shouldAutoPlayRef false (autoPlayOnLaunch off): the track is preloaded but
+            // stays paused. An explicit play/skip arms the ref, so that load starts sounding.
+            // Without this the native load always auto-played, reopening the "starts by itself"
+            // bug even though the App-side queue no longer posts a first load.
+            const wantsPlay = shouldAutoPlayRef.current;
             // SongResult carries `name` / `artists[]` / `album: Album`, NOT `title` / `artist`.
             // Reading the wrong fields (previously via `as any`, which hid the type error) sent an
             // empty title+artist to the native engine; publishNativeNowPlaying then saw noTrack
@@ -285,6 +291,7 @@ export function usePlaybackAudioBridge({
                 album: getSongAlbumLabel(currentSong),
                 artwork: getCoverUrl() ?? undefined,
                 position: currentTime.get(),
+                autoplay: wantsPlay,
                 fileName: (() => {
                     // Only used by loadLocalTrack for blob: sources, where AVPlayer needs an
                     // extension to infer the format. Derive it from the resolved address.
