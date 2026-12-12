@@ -159,7 +159,7 @@ export const StudioWindow: React.FC<StudioWindowProps> = ({
 
     return (
         <div
-            className="fixed inset-0 z-[140] flex items-center justify-center p-3 sm:p-5"
+            className="folia-dialog-top-safe fixed inset-0 z-[140] flex items-center justify-center p-3 sm:p-5"
             // Only a press that began on the dim layer closes: a slider let go outside the window does not.
             onMouseDown={(event) => {
                 pressedOutside.current = event.target === event.currentTarget;

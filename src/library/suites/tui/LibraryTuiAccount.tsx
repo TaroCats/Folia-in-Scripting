@@ -98,7 +98,7 @@ const LibraryTuiAccount: React.FC<LibraryAccountSurfaceProps> = ({ account, them
             data-tui-account="confirm"
             data-ponder-page-scope="none"
             data-folia-keyboard-window={isInteractive ? 'true' : undefined}
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4 font-mono outline-none"
+            className="folia-dialog-top-safe fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4 font-mono outline-none"
             // 点在遮罩上不把焦点交出去（按键照样归这一层，这里只是别让首页的元素拿到焦点）。
             onMouseDown={event => {
                 if (event.target === event.currentTarget) event.preventDefault();

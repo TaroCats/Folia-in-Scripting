@@ -290,6 +290,7 @@
     "youtubei.js": "18.1.0"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "@applemusic-like-lyrics/ttml": "^1.0.1",
     "@chenglou/pretext": "^0.0.9",
     "@electron/asar": "3.4.1",

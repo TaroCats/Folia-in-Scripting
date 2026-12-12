@@ -544,16 +544,20 @@ export const navidromeApi = {
         return url.toString();
     },
 
-    // Get lyrics (from Navidrome)
+    // Get lyrics (from Navidrome / app mirror).
+    // `id` is optional: when present the app mirror resolves the exact cached track (needed for
+    // Lemon local songs, where title+artist lookup cannot find the embedded/sidecar LRC).
     getLyrics: async (
         config: NavidromeConfig,
         artist: string,
-        title: string
+        title: string,
+        id?: string
     ): Promise<string | null> => {
         try {
             const res = await fetchSubsonic<LyricsResponse>(config, 'getLyrics', {
                 artist,
                 title,
+                ...(id ? { id } : {}),
             });
             if (res['subsonic-response'].status === 'ok' && res['subsonic-response'].lyrics?.value) {
                 return res['subsonic-response'].lyrics.value;

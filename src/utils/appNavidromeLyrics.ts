@@ -84,7 +84,10 @@ export const hydrateNavidromeLyricPayload = async (config: NavidromeConfig, navi
                 const artistName = getProviderSongMetadata(navidromeSong).artists[0]?.name
                     || navidromeSong.artists?.[0]?.name
                     || '';
-                const plainLyrics = await navidromeApi.getLyrics(config, artistName, navidromeSong.name);
+                // Pass the stable song id so the app mirror can resolve the exact cached Lemon
+                // row (its embedded/sidecar LRC) instead of a lossy title+artist guess. For plain
+                // Navidrome this extra param is harmless — its server ignores unknown params.
+                const plainLyrics = await navidromeApi.getLyrics(config, artistName, navidromeSong.name, navidromeId);
                 if (plainLyrics?.trim()) {
                     navidromeSong.cachedPlainLyrics = plainLyrics;
                 }

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { USER_GUIDE_AUTO_OPEN_VERSION } from '../components/modal/userGuideContent';
 import { skipsStartupExperience } from '../dev/devLaunchFlags';
 import { hasOnboardingLibrarySuiteChoice } from '../library/app/librarySuiteChoice';
+import { useLibrarySuiteStore } from '../library/core/suite/useLibrarySuiteStore';
+import { useSearchNavigationStore } from '../stores/useSearchNavigationStore';
+import { usePlayerChromeSettingsStore } from '../stores/usePlayerChromeSettingsStore';
 import { requestPlaybackEntryViewPrompt, usePlaybackEntryViewStore } from '../stores/usePlaybackEntryViewStore';
 import { loadSourcesOnboarding, useSourcesOnboardingStore } from '../components/modal/playback-entry-view/sourcesOnboarding';
 import { useSettingsModalStore } from '../stores/useSettingsModalStore';
@@ -11,6 +14,21 @@ import { loadQishuiRetiredNotice, openQishuiRetiredPrompt, useQishuiRetiredStore
 // src/hooks/useStartupExperienceGate.ts
 
 const LAST_SEEN_RELEASE_NOTES_VERSION_STORAGE_KEY = 'folia_last_seen_guide_version';
+
+/**
+ * Scripting 内置 WebView（Folia App）首启标记。内置模式下不弹更新说明和「资料库 / 播放界面」选择，
+ * 直接采用 Bravais 资料库 + 可视化播放器（player）；这些默认值只落盘一次，用户日后仍可在设置里改。
+ */
+const EMBEDDED_STARTUP_DEFAULTS_KEY = 'folia_embedded_startup_defaults';
+
+/**
+ * 是否运行 Scripting 内置 WebView。与 services/appCacheBridge.ts、services/scriptingNativePlayer.ts
+ * 的原生模式判断一致，独立于 import.meta.env.DEV，生产构建同样成立。
+ */
+const isEmbeddedAppWebView = (): boolean => (
+    typeof window !== 'undefined'
+    && (window as unknown as { __foliaNativeMode?: boolean }).__foliaNativeMode === true
+);
 
 export type StartupExperienceStep = 'release-notes' | 'playback-entry-view' | 'local-folder-access' | 'qishui-retired' | null;
 
@@ -118,18 +136,23 @@ export const useStartupExperienceGate = () => {
     const [isReleaseNotesOpen, setIsReleaseNotesOpen] = useState(false);
     const appVersion = typeof __APP_VERSION__ === 'undefined' ? null : __APP_VERSION__;
 
+    const isEmbedded = isEmbeddedAppWebView();
+
     // Dev shortcut (devLaunchFlags.ts): nothing opens and nothing is marked seen, so turning it off brings the sequence back.
+    // Scripting embedded WebView: the release notes and the library / playback choice are skipped entirely — Bravais
+    // and the visualizer are applied as explicit defaults below. Functional one-time prompts (missing imported
+    // folders, retired Qishui) are still resolved normally.
     const nextStep = skipsStartupExperience ? null : resolveStartupExperienceStep({
-        isCurrentRelease: Boolean(appVersion && USER_GUIDE_AUTO_OPEN_VERSION === appVersion),
+        isCurrentRelease: isEmbedded ? false : Boolean(appVersion && USER_GUIDE_AUTO_OPEN_VERSION === appVersion),
         // The Ponder gate was removed from the startup sequence (the local embedded build has no
         // tutorial host). The release sequence is now considered done once release notes were read
         // and the playback-entry choice was answered.
         hasFinishedThisRelease: Boolean(appVersion && lastSeenReleaseNotesVersion === appVersion && hasChosenPlaybackEntryView),
-        hasSeenReleaseNotes: Boolean(appVersion && lastSeenReleaseNotesVersion === appVersion),
+        hasSeenReleaseNotes: isEmbedded ? true : Boolean(appVersion && lastSeenReleaseNotesVersion === appVersion),
         isReleaseNotesOpen,
-        hasChosenPlaybackEntryView,
-        needsLibrarySuitePrompt,
-        needsSourcesPrompt,
+        hasChosenPlaybackEntryView: isEmbedded ? true : hasChosenPlaybackEntryView,
+        needsLibrarySuitePrompt: isEmbedded ? false : needsLibrarySuitePrompt,
+        needsSourcesPrompt: isEmbedded ? false : needsSourcesPrompt,
         isPlaybackEntryViewPromptOpen,
         isPonderOnboardingOpen,
         needsLocalFolderAccessPrompt,
@@ -138,6 +161,40 @@ export const useStartupExperienceGate = () => {
         needsQishuiRetiredPrompt,
         isQishuiRetiredPromptOpen,
     });
+
+    // Scripting embedded WebView: apply the startup defaults once and mark every skipped question as answered.
+    // The stores are created at module load (before this effect), so update both localStorage and the in-memory
+    // store to avoid a window where a prompt could still be considered owed. Only the first launch is touched —
+    // once the marker exists, a listener's later choices in Settings are left alone.
+    useEffect(() => {
+        if (!isEmbedded) return;
+        try {
+            if (localStorage.getItem(EMBEDDED_STARTUP_DEFAULTS_KEY)) return;
+        } catch {
+            // Storage unavailable: still apply in-memory defaults, just do not persist the marker.
+        }
+        useLibrarySuiteStore.getState().setSuite('bravais');
+        usePlaybackEntryViewStore.getState().setPlaybackEntryView('player');
+        // Land the library on the Navidrome tab instead of the default online "playlist" tab.
+        useSearchNavigationStore.getState().setHomeViewTab('navidrome');
+        // The visualizer page draws its artwork on a transparent background inside the embedded WebView.
+        usePlayerChromeSettingsStore.getState().setTransparentPlayerBackgroundFromSystem(true);
+        // Records library_suite_prompt_seen and retires the combined prompt.
+        usePlaybackEntryViewStore.getState().closePlaybackEntryViewPrompt();
+        if (appVersion) {
+            try {
+                localStorage.setItem(LAST_SEEN_RELEASE_NOTES_VERSION_STORAGE_KEY, appVersion);
+            } catch {
+                // Ignore storage failures in the embedded WebView.
+            }
+            setLastSeenReleaseNotesVersion(appVersion);
+        }
+        try {
+            localStorage.setItem(EMBEDDED_STARTUP_DEFAULTS_KEY, 'true');
+        } catch {
+            // Ignore storage failures in the embedded WebView.
+        }
+    }, [isEmbedded, appVersion]);
 
     // Whether a fresh profile owes the sources page, asked of the main process once (the web build: never). Not
     // asked under the dev shortcut: nothing opens and nothing is recorded, so a fresh profile runs no source until

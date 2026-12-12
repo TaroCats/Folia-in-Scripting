@@ -166,6 +166,8 @@ export type LibraryHomeCard = {
     trackIds?: string[];
     isVirtual?: boolean;
     raw?: unknown;
+    /** 点这张卡直接播放的歌曲 id（Scripting 内置模式下 Bravais 的一首歌一卡）。 */
+    playSongId?: string;
     /** Navidrome 专辑卡的展示字段（交给集合描述）。 */
     albumArtist?: string;
     albumYear?: number;

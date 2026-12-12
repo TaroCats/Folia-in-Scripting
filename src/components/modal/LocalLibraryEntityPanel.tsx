@@ -71,7 +71,7 @@ export const LocalLibraryEntityPanel = ({
   return (
     <div
       data-folia-keyboard-window="true"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-3 backdrop-blur-xl md:p-6"
+      className="folia-dialog-top-safe fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-3 backdrop-blur-xl md:p-6"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}

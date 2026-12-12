@@ -45,19 +45,36 @@ export const navidromeSectionEmptyKey = (section: NavidromeHomeSection): string 
 /** Navidrome 封面 id → URL（navidromeApi.getCoverArtUrl 绑好当前配置）。 */
 export type NavidromeCoverArtUrl = (coverArtId: string, size?: number) => string;
 
-/** 专辑卡（全部专辑、最近添加、最近播放共用）。专辑卡没有 type（不可隐藏）。 */
+/**
+ * 专辑卡（全部专辑、最近添加、最近播放共用）。
+ * Scripting 内置模式的 mirror 会给每个专辑带上 song 列表：展开成「一首歌一张卡」，点卡片直接把歌曲 id
+ * 下发给 App 播放（`playSongId`），卡片封面仍用专辑图。普通 Subsonic 服务器不返回 song 时保留原专辑卡。
+ */
 export const buildNavidromeAlbumCards = (albums: readonly SubsonicAlbum[], coverArtUrl: NavidromeCoverArtUrl): LibraryHomeCard[] => (
-    albums.map(album => ({
-        id: album.id,
-        name: album.name,
-        coverUrl: album.coverArt ? coverArtUrl(album.coverArt, 600) : createCoverPlaceholder(album.name, 'playlist'),
-        description: album.artist,
-        trackCount: album.songCount,
-        albumArtist: album.artist,
-        albumYear: album.year,
-        albumGenre: album.genre,
-        albumDuration: album.duration,
-    }))
+    albums.flatMap<LibraryHomeCard>(album => {
+        const albumCover = album.coverArt ? coverArtUrl(album.coverArt, 600) : null;
+        if (album.song && album.song.length > 0) {
+            return album.song.map(song => ({
+                id: song.id,
+                name: song.title || album.name,
+                coverUrl: song.coverArt ? coverArtUrl(song.coverArt, 600) : (albumCover || createCoverPlaceholder(song.title || album.name, 'playlist')),
+                description: song.artist || album.artist,
+                raw: song,
+                playSongId: song.id,
+            }));
+        }
+        return [{
+            id: album.id,
+            name: album.name,
+            coverUrl: albumCover || createCoverPlaceholder(album.name, 'playlist'),
+            description: album.artist,
+            trackCount: album.songCount,
+            albumArtist: album.artist,
+            albumYear: album.year,
+            albumGenre: album.genre,
+            albumDuration: album.duration,
+        }];
+    })
 );
 
 /** 歌单卡：虚拟的「随机」「收藏」在前（isVirtual），然后是服务器上的歌单（可编辑）。 */

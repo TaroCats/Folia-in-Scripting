@@ -109,6 +109,8 @@ let appQueueOwned = false;
 let appQueueHasCurrent = false;
 let lastAppliedQueueKey = '';
 let lastLyricsSongKey = '';
+/** Guard against overlapping lyric fetches for the same song when queue pushes arrive quickly. */
+let lyricsInFlightKey = '';
 /** Current track length from the app-owned queue, used when AVPlayer has not resolved duration yet. */
 let appQueueDuration = 0;
 /**
@@ -343,6 +345,7 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
     appQueueDuration = 0;
     lastAppliedQueueKey = '';
     lastLyricsSongKey = '';
+    lyricsInFlightKey = '';
     return;
   }
   appQueueOwned = true;
@@ -370,27 +373,31 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
     if (store.cachedCoverUrl !== nextCover) store.setCachedCoverUrl(nextCover);
   }
 
-  const key = tracks.map(track => String(track.id)).join('|') + '#' + currentIndex;
-  if (key === lastAppliedQueueKey) return;
-  lastAppliedQueueKey = key;
-
   const songs = tracks.map(appQueueTrackToSong);
-  // The native engine already owns playback; skip the page transition deck and mark the route.
-  store.setPlaybackRoute('scripting');
-  store.setPlayQueue(songs);
-
   const current = currentIndex >= 0
     ? songs[currentIndex]
     : songs.find(song => getPlaybackSongKey(song) === payload.currentId) ?? null;
+
+  const key = tracks.map(track => String(track.id)).join('|') + '#' + currentIndex;
+  const queueChanged = key !== lastAppliedQueueKey;
+  if (queueChanged) {
+    lastAppliedQueueKey = key;
+    // The native engine already owns playback; skip the page transition deck and mark the route.
+    store.setPlaybackRoute('scripting');
+    store.setPlayQueue(songs);
+  }
   if (!current) return;
-  store.setCurrentSong(current);
+  if (queueChanged) store.setCurrentSong(current);
   // Match the id the native engine will echo in `state` events (loadScriptingTrack posts this key).
   lastTrackId = getPlaybackSongKey(current);
 
   const songKey = lastTrackId;
-  if (songKey === lastLyricsSongKey) return;
-  lastLyricsSongKey = songKey;
-  // Drop the previous song's lyrics immediately; the new ones arrive from Navidrome below.
+  // Only skip when we already have RESOLVED lyrics for this exact song. A failed/empty first
+  // attempt must NOT set the key — otherwise a transient mirror/network miss would leave lyrics
+  // blank forever. The queue is re-pushed on load/skip/rescan, so a later push retries the fetch.
+  if (songKey === lastLyricsSongKey || songKey === lyricsInFlightKey) return;
+  lyricsInFlightKey = songKey;
+  // Drop the previous song's lyrics immediately; the new ones arrive from the mirror below.
   store.setLyricsState(null);
 
   try {
@@ -402,10 +409,14 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
     await hydrateNavidromeLyricPayload(config, navidromeSong);
     const lyrics = await resolvePreferredNavidromeLyrics(navidromeSong);
     // A newer queue/song may have landed while the lyric request was in flight.
-    if (lastLyricsSongKey !== songKey) return;
+    if (lastTrackId !== songKey) return;
     usePlaybackStore.getState().setLyricsState(lyrics);
+    // Mark resolved ONLY when lyrics actually came back. Empty result = keep retryable.
+    if (lyrics != null) lastLyricsSongKey = songKey;
   } catch (error) {
     console.warn('[ScriptingNative] appQueue lyrics failed', error);
+  } finally {
+    if (lyricsInFlightKey === songKey) lyricsInFlightKey = '';
   }
 }
 

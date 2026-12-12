@@ -462,3 +462,14 @@ html[data-click-through='active'] body .click-through-interactive * {
     animation: none;
     opacity: 0.9;
 }
+
+/* Scripting 内置 WebView 等移动端：居中弹窗顶部至少距屏幕 50px，避开状态栏 / 刘海。
+   只作用于显式标记的弹窗遮罩，不影响全屏页面、常驻浮层与底部弹层。
+   这条规则不在 @layer 里（Tailwind v4 的无层规则优先于 @layer utilities），且带 !important，
+   因此同时覆盖 Tailwind 的 p-* / py-* 与内联 paddingTop（Sheet 的定位分支）。 */
+@media (max-width: 767px) {
+  .folia-dialog-top-safe {
+    padding-top: 50px !important;
+    box-sizing: border-box !important;
+  }
+}

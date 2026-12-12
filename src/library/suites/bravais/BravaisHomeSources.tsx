@@ -23,6 +23,7 @@ import type { LibraryHomeOnlineList } from '../../core/home/online/useLibraryHom
 import { useLibraryHomeLocal, useLocalDirectoryTrees, useLocalHomeBatchConfig } from '../../core/home/useLibraryHomeLocal';
 import { useLibraryHomeNavidrome } from '../../core/home/navidrome/useLibraryHomeNavidrome';
 import { useLibraryHomeActions } from '../../core/home/useLibraryHomeActions';
+import { scriptingQueuePlayById } from '../../../services/scriptingNativePlayer';
 import { useLibraryHomeListRegistration } from '../../core/home/useLibraryHomeSurfaceRegistration';
 import type { BravaisHomeTool } from './bravaisHomeModels';
 import type { BravaisSeamMenuItem } from './bravaisSeamModels';
@@ -300,6 +301,11 @@ export const BravaisHomeNavidrome: React.FC<BravaisHomeSourceCommonProps & {
         run: () => void latest.current.navidrome.refresh(),
     }] : []), [hasConfig, isLoading, refreshLabel]);
     const onOpen = useMemo(() => (card: Parameters<LibraryHomeActionsController['openNavidromeCard']>[0]) => {
+        // One-song-per-tile cards hand the stable song id straight to the app-owned queue. The app
+        // resolves it inside its own queue and pushes the mirrored state back; the page never opens
+        // an album collection for these. Outside the embedded route this returns false and the
+        // normal album / playlist open path runs unchanged.
+        if (card.playSongId && scriptingQueuePlayById(card.playSongId)) return;
         const { navidrome: current, homeActions: actionsController, onOpenGridView: open } = latest.current;
         actionsController.openNavidromeCard(card, resolveNavidromeCollectionType(current.section, card.id), open);
     }, []);
