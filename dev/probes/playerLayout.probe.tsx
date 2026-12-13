@@ -107,18 +107,6 @@ const PlayerLayoutProbe: React.FC = () => {
         </AppShell>
         <AppDialogs model={{
             statusToast: toast ? { type: 'success', text: `Native status toast ${toastVersion}`, toastKey: `probe-${toastVersion}`, isDaylight: false } : null,
-            settingsDialog: settings ? {
-                onClose: () => setSettings(false), initialTab: 'help', theme: DEFAULT_THEME, bgMode: 'default',
-                onApplyDefaultTheme: noop, hasCustomTheme: false,
-                themeParkInitialTheme: { light: DEFAULT_THEME, dark: DEFAULT_THEME },
-                isCustomThemePreferred: false, songThemeAutoSwitchEnabled: false, songThemeAutoGenerateEnabled: false,
-                onSaveCustomTheme: noop, onSaveAiTheme: noop, onApplyCustomTheme: noop,
-                onToggleCustomThemePreferred: noop, onToggleSongThemeAutoSwitch: noop,
-                themeGenerationSource: 'cover', onChangeThemeGenerationSource: noop, onToggleSongThemeAutoGenerate: noop,
-                loadLyricFilterPreview: async () => null, currentLyrics: null, lyricCurrentTime: clock,
-                onSaveLyricFilterPattern: noop, onAudioOutputDeviceChange: () => true,
-                replayGainMode: 'off', onReplayGainModeChange: noop,
-            } : null,
         }} />
         <CommandPalette activeIndex={0} activePreview={null} activeCommand={null} availableCommands={[]}
             context={commandContext} isDaylight={false} isComposing={false} isExecuting={false} isOpen={command}

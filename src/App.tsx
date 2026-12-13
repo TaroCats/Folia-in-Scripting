@@ -18,7 +18,6 @@ import PlayerPanel from './components/app/PlayerPanel';
 import ThemeQuickEditorHost from './components/panelTab/ThemeQuickEditor';
 import AppDialogs from './components/app/dialogs/AppDialogs';
 import { useProviderSignOut } from './components/app/dialogs/useProviderSignOut';
-import { useSettingsDialogModel } from './components/app/dialogs/useSettingsDialogModel';
 import AppOverlays from './components/app/overlays/AppOverlays';
 import SurfacePlaybackHost from './components/app/playback/surface/SurfacePlaybackHost';
 // Lazy so animejs (~38KB gz) stays out of the bootstrap chunk: this overlay only ever draws when the
@@ -2350,29 +2349,6 @@ export default function App() {
         stageTrackPillOnScreen,
         openSongCardPanel,
     });
-    const settingsDialog = useSettingsDialogModel({
-        themeController,
-        themeParkInitialTheme: themeParkSeedTheme,
-        loadLyricFilterPreview: loadCurrentSongLyricPreview,
-        onSaveLyricFilterPattern: handleSaveLyricFilterPattern,
-        stageStatus,
-        stageSource,
-        setStageStatus,
-        leaveStagePlayback,
-        clearStagePlaybackSession,
-        clearPersistedStagePlaybackCache,
-        loadStageSessionIntoPlayback,
-        nowPlayingConnectionStatus,
-        playerCapConnectionStatus,
-        playerCapPlayers,
-        obsBrowserSourceStatus,
-        refreshObsBrowserSourceStatus,
-        lyricApiStatus,
-        setLyricApiEnabled,
-        onAudioOutputDeviceChange: handleAudioOutputDeviceChange,
-        onReplayGainModeChange: handleChangeReplayGainMode,
-        onToggleTransparentPlayerBackground: toggleTransparentModeWithHandoff,
-    });
     const appDialogsModel = useAppDialogsModel({
         isLyricMatchOpen,
         localSongs,
@@ -2384,7 +2360,6 @@ export default function App() {
         pendingUnavailableReplacement,
         setPendingUnavailableReplacement,
         handleUnavailableReplacementConfirm,
-        settingsDialog,
     });
 
     useEffect(() => {

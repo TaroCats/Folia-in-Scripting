@@ -1,6 +1,5 @@
 import type { LyricMatchDialogProps } from '../../modal/lyric-match/LyricMatchDialog';
 import type UnavailableReplacementDialog from '../../modal/UnavailableReplacementDialog';
-import type SettingsModal from '../../modal/SettingsModal';
 import type ConfirmDialog from '../../shared/ConfirmDialog';
 import type { StatusMessage, SongResult, LocalSong } from '../../../types';
 import { isLocalPlaybackSong, isNavidromePlaybackSong, isStagePlaybackSong } from '../../../utils/appPlaybackGuards';
@@ -9,7 +8,6 @@ import type React from 'react';
 // src/components/app/dialogs/buildAppDialogsModel.ts
 
 type UnavailableReplacementDialogProps = React.ComponentProps<typeof UnavailableReplacementDialog>;
-type SettingsDialogProps = React.ComponentProps<typeof SettingsModal>;
 type ConfirmDialogProps = React.ComponentProps<typeof ConfirmDialog>;
 
 export type AppStatusToast = StatusMessage & {
@@ -21,7 +19,6 @@ export type AppDialogsModel = {
     statusToast?: AppStatusToast | null;
     lyricMatchDialog?: LyricMatchDialogProps | null;
     unavailableReplacementDialog?: UnavailableReplacementDialogProps | null;
-    settingsDialog?: SettingsDialogProps | null;
     wallpaperEntryConfirmDialog?: ConfirmDialogProps | null;
 };
 
@@ -50,7 +47,6 @@ export type AppDialogsDeps = {
     } | null;
     setPendingUnavailableReplacement: React.Dispatch<React.SetStateAction<any>>;
     handleUnavailableReplacementConfirm: () => Promise<void>;
-    settingsDialog?: SettingsDialogProps | null;
 };
 
 type BuildAppDialogsModelParams = AppDialogsAmbient & AppDialogsDeps;
@@ -71,7 +67,6 @@ export const buildAppDialogsModel = ({
     pendingUnavailableReplacement,
     setPendingUnavailableReplacement,
     handleUnavailableReplacementConfirm,
-    settingsDialog = null,
 }: BuildAppDialogsModelParams): AppDialogsModel => ({
     statusToast: statusMsg
         ? {
@@ -120,6 +115,5 @@ export const buildAppDialogsModel = ({
         onClose: () => setPendingUnavailableReplacement(null),
         onConfirm: handleUnavailableReplacementConfirm,
     },
-    settingsDialog,
     wallpaperEntryConfirmDialog,
 });

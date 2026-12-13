@@ -89,22 +89,11 @@ export const useSettingsModalStore = create<SettingsModalUiState>((set, get) => 
     },
     setIsUserGuideModalOpen: (isOpen) => set({ isUserGuideModalOpen: isOpen }),
     setIsSubSettingsViewOpen: (open) => set({ isSubSettingsViewOpen: open }),
-    openSettings: (initialTab = 'help', initialSubview = null, initialVisualizerSection = null, initialAnchorId = null, initialRowId = null) => set({
-        settingsModalState: {
-            isOpen: true,
-            initialTab,
-            initialSubview,
-            initialVisualizerSection,
-            initialAnchor: initialAnchorId
-                ? {
-                    id: initialAnchorId,
-                    ...(initialRowId ? { rowId: initialRowId } : {}),
-                    seq: (get().settingsModalState.initialAnchor?.seq ?? 0) + 1,
-                }
-                : null,
-            requestSeq: (get().settingsModalState.requestSeq ?? 0) + 1,
-        },
-    }),
+    // Settings are owned by the native Scripting app settings sheet now. The Web bundle only
+    // mirrors preferences written into localStorage by the app and no longer renders a settings
+    // UI at all. Keep the call signature as a no-op so old deep links from help / mods / error
+    // notices stay harmless instead of throwing; nothing in this build can open a settings panel.
+    openSettings: () => {},
     closeSettings: () => set(state => ({
         settingsModalState: {
             ...state.settingsModalState,

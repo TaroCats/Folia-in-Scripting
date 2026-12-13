@@ -1,9 +1,8 @@
-import React, { useDeferredValue } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence } from 'framer-motion';
 import LyricMatchDialog from '../../modal/lyric-match/LyricMatchDialog';
 import UnavailableReplacementDialog from '../../modal/UnavailableReplacementDialog';
-import SettingsModal from '../../modal/SettingsModal';
 import ConfirmDialog from '../../shared/ConfirmDialog';
 import PerfCheckOffer from '../../perfCheck/PerfCheckOffer';
 import type { AppDialogsModel } from './buildAppDialogsModel';
@@ -17,12 +16,7 @@ type AppDialogsProps = {
 
 const AppDialogs: React.FC<AppDialogsProps> = ({ model }) => {
     countRender('AppDialogs');
-    const { statusToast, lyricMatchDialog, unavailableReplacementDialog, settingsDialog, wallpaperEntryConfirmDialog } = model;
-    // The settings window is the largest tree the app mounts at a click. Read deferred, it is
-    // rendered in slices between frames rather than in the click's own task, which held every frame
-    // (the panel closing, the picture) until all of it was built. Closing is not deferred: the
-    // window leaves with the click.
-    const isSettingsShown = useDeferredValue(settingsDialog != null);
+    const { statusToast, lyricMatchDialog, unavailableReplacementDialog, wallpaperEntryConfirmDialog } = model;
 
     return (
         <>
@@ -40,9 +34,6 @@ const AppDialogs: React.FC<AppDialogsProps> = ({ model }) => {
             {wallpaperEntryConfirmDialog && <ConfirmDialog {...wallpaperEntryConfirmDialog} />}
             {/* The performance check's offer on the first automix / 智能动感 switch-on, and its chosen settings. */}
             <PerfCheckOffer />
-            <AnimatePresence>
-                {isSettingsShown && settingsDialog && <SettingsModal {...settingsDialog} />}
-            </AnimatePresence>
         </>
     );
 };
