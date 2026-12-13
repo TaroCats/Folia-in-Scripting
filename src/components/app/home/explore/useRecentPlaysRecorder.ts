@@ -127,9 +127,10 @@ export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: Us
         const nativeWindow = typeof window !== 'undefined' ? (window as NativeStateWindow) : null;
         if (nativeWindow?.__foliaNativeMode === true) {
             // Native route: the idle page <audio> never fires timeupdate. The app pushes a state
-            // tick about every 500 ms with position / playing / duration; accumulate it exactly
-            // like whenHeard does (paused time and seeks add nothing). The first report is that
-            // the song was played, each one after it a listening.
+            // tick about every 500 ms with position / playing / duration. Record the song on the
+            // very first tick that says it is playing — waiting for five seconds of accumulated
+            // position would lose the current track whenever the app is quit in between. Later
+            // ticks only add "listened" reports for the same song.
             let heard = 0;
             let reports = 0;
             let last = -1;
@@ -139,6 +140,17 @@ export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: Us
                 if (!heardSong || !songKey) return;
                 if (!sameNativeTrack(payload.trackId, songKey)) return;
                 const position = Number.isFinite(payload.position) ? Number(payload.position) as number : 0;
+                const pushed = Number(payload.duration);
+                const length = Math.max(
+                    Number.isFinite(pushed) && pushed > 0 ? pushed : lengthOf(null, heardSong),
+                    2 * RECENT_PLAY_SECONDS,
+                );
+                if (payload.playing === true && reports === 0) {
+                    // The app owns playback: one "playing" state is enough. Do not wait for a
+                    // position delta, or an immediate exit throws away what was already playing.
+                    reports = 1;
+                    report(0, length);
+                }
                 if (payload.playing !== true) {
                     last = position;
                     return;
@@ -151,22 +163,16 @@ export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: Us
                 last = position;
                 if (step <= 0 || step > MAX_STEP_SECONDS) return;
                 heard += step;
-                const pushed = Number(payload.duration);
-                const length = Math.max(
-                    Number.isFinite(pushed) && pushed > 0 ? pushed : lengthOf(null, heardSong),
-                    2 * RECENT_PLAY_SECONDS,
-                );
-                const dueAt = reports === 0 ? RECENT_PLAY_SECONDS
-                    : Math.min(length * LISTENING_SHARE, LISTENING_SECONDS_AT_MOST) + (reports - 1) * length;
+                const dueAt = Math.min(length * LISTENING_SHARE, LISTENING_SECONDS_AT_MOST) + (reports - 1) * length;
                 if (heard < dueAt) return;
                 reports += 1;
                 report(reports - 1, length);
             };
             const unsubscribe = nativeWindow.__foliaNativeOnState?.(onState);
-            // The native app calls this at shutdown. A track heard for less than the "played"
-            // threshold still belongs to the history: exit must not throw away what was played.
+            // Last resort for the app's shutdown: if no "playing" tick ever reached the page
+            // (WebView torn down before the first state), still write the current song.
             nativeWindow.__foliaFlushRecentPlay = () => {
-                if (reports > 0 || heard <= 0) return; // recorded already, or nothing actually sounded
+                if (reports > 0) return;
                 const heardSong = song.current;
                 if (!heardSong) return;
                 const catalogued = Number(heardSong.durationMs) / 1000;
