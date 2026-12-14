@@ -759,6 +759,14 @@ export default function App() {
     usePlayerBottomBarOffset(playerBottomBarOffset);
     usePlayerBottomBarPositioningEntry(navigateToPlayer);
 
+    // The native Scripting control bar's lyrics button calls window.__foliaOpenLyrics(). Web stays
+    // a UI layer: it only brings the player surface (where lyrics live) forward on the app's behalf.
+    useEffect(() => {
+        const bridgeWindow = window as any;
+        bridgeWindow.__foliaOpenLyrics = () => { navigateToPlayer(); };
+        return () => { delete bridgeWindow.__foliaOpenLyrics; };
+    }, [navigateToPlayer]);
+
     // Auto-close the player panel when leaving the player view
     useEffect(() => {
         if (currentView !== 'player' && isPanelOpen) {

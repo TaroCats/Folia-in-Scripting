@@ -28,7 +28,6 @@ export type AppOverlaysModel = {
     searchOverlay?: SearchOverlayProps | null;
     debugOverlay?: DebugOverlayProps | null;
     memoryMonitor?: MemoryMonitorProps | null;
-    floatingControls?: FloatingControlsProps | null;
     nowPlayingToast?: NowPlayingToastProps | null;
 };
 
@@ -262,85 +261,8 @@ export const buildAppOverlaysModel = ({
                 onClose: () => setIsMemoryMonitorVisible(false),
             }
             : null,
-        floatingControls: currentSong
-            ? {
-                currentSong,
-                playerState,
-                currentTime,
-                lyricCurrentTime,
-                duration,
-                loopMode: effectiveLoopMode,
-                currentView,
-                audioSrc,
-                canTogglePlay: canToggleCurrentPlayback,
-                controlsDisabled: isNowPlayingControlDisabled,
-                lyrics,
-                onSeek: (time) => {
-                    if (isNowPlayingControlDisabled) {
-                        return;
-                    }
-
-                    if (activePlaybackContext === 'stage' && stageActiveEntryKind === 'lyrics' && !audioSrc) {
-                        syncStageLyricsClock(time, duration, playerState, stageLyricsClockRef.current.startTimeSec);
-                        currentTime.set(time);
-                        if (playerState !== PlayerState.PLAYING) {
-                            setPlayerState(PlayerState.PLAYING);
-                        }
-                        void onStagePlayerSeek();
-                    } else {
-                        onSeekMainAudio(time);
-                    }
-                },
-                onTogglePlay: togglePlay,
-                onToggleLoop: toggleLoop,
-                onNavigateToPlayer: navigateFromPlayerCapsule,
-                onFocusLatticeCurrentSong: locatePlayingSongOnWall,
-                noTrackText,
-                primaryColor: 'var(--text-primary)',
-                secondaryColor: 'var(--text-secondary)',
-                theme,
-                isDaylight,
-                isHidden: currentView === 'player' && isPlayerChromeHidden,
-                hideControlBar: shouldHidePlayerProgressBar,
-                slotPrimary: playerControlSlotPrimary,
-                slotSecondary: playerControlSlotSecondary,
-                slotContext: playerControlSlotContext,
-                onCommitBottomBarOffset: onCommitPlayerBottomBarOffset,
-                // 紧凑档（窗口窄于 960）里卡片收进胶囊左端：同一份数据、同一个“能不能在这一页出现”的判断。
-                card: nowPlayingToast
-                    ? {
-                        song: nowPlayingToast.song,
-                        trackKey: nowPlayingToast.trackKey,
-                        nextUp: nowPlayingToast.nextUp ?? null,
-                        isNextUp: nowPlayingToast.isNextUp ?? false,
-                        mode: nowPlayingToast.mode ?? 'auto',
-                        timeoutSec: nowPlayingToast.timeoutSec ?? 10,
-                        onActivate: nowPlayingToast.onActivate,
-                        activateLabel: nowPlayingToast.activateLabel,
-                    }
-                    : null,
-                trackNavigation: ((): FloatingControlsProps['trackNavigation'] => {
-                    const neighbors = resolvePlaybackNeighbors({
-                        playQueue,
-                        currentSong,
-                        loopMode: effectiveLoopMode,
-                        isFmMode,
-                        isStageActive: isNowPlayingStageActive,
-                    });
-
-                    return {
-                        currentTrackKey: getPlaybackSongKey(currentSong),
-                        onPrev: handlePrevTrack,
-                        onNext: handleNextTrack,
-                        canPrev: neighbors.prev.canGo && !isNowPlayingControlDisabled,
-                        canNext: neighbors.next.canGo && !isNowPlayingControlDisabled,
-                        prevTitle: neighbors.prev.title,
-                        nextTitle: neighbors.next.title,
-                        prevLabel: prevTrackLabel,
-                        nextLabel: nextTrackLabel,
-                    };
-                })(),
-            }
-            : null,
+        // NOTE: the in-app (Scripting) build renders a NATIVE control bar directly over the WebView.
+        // Folia's in-page floating capsule is no longer built or mounted: that control bar is the
+        // single source of truth for transport and progress, so the Web layer only mirrors state.
     };
 };
