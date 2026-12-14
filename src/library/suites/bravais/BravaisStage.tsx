@@ -649,26 +649,8 @@ const BravaisStage: React.FC<LibrarySuiteStageProps> = ({
                 />
                 <BravaisWallHint ref={hintRef} hint={wallHint ?? lastWallHintRef.current} shown={wallHintShown} />
             </div>
-            <BravaisSeam
-                seamRef={seamRef}
-                trackRef={seamTrackRef}
-                contentRef={seamContentRef}
-                tabRef={tabRef}
-                variant={seam.rendered.variant}
-                axis={seam.rendered.axis}
-                leaving={seam.leaving}
-                contentWidth={seam.rendered.width}
-                layer={seam.rendered.layer}
-                currentLayer={layer}
-                level={seam.level}
-                navigation={navigation}
-                bottomPx={bottomPx}
-                setLevel={setLevel}
-                onTab={onSeamTab}
-                openList={openList}
-                panel={panelActions}
-                openShortcut={interactions.openShortcut}
-            />
+            {/* bravais-seam 信息条已移除（用户要求不再显示/占位）。seamRef 等 ref 保持 null，
+                useBravaisInteractions 里全是可选链（seamRef.current?.contains），不渲染安全。 */}
             <BravaisStageChrome
                 isDaylight={isDaylight}
                 toolsClaimed={(isInteractive && owned) || handoff.role === 'out'}

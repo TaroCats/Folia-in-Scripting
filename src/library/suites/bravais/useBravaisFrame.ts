@@ -76,12 +76,18 @@ export const useBravaisFrame = (refs: BravaisFrameRefs) => {
     const renderFrame = useCallback(() => {
         const state = stateRef.current;
         if (!state.view) return;
+        // The bravais-seam info bar is no longer rendered, so the "book spine" gap it used to
+        // open between the two wall halves must close. Feed the frame a null anchor and a zero
+        // opening so the halves merge (computeBravaisFrame's no-seam branch) and the album tiles
+        // fill the space the bar used to occupy. Poster openings are a different, still-present
+        // seam use — they keep their own anchor and width.
+        const seamRetired = !state.poster;
         const frame = computeBravaisFrame({
             center: state.center,
             view: state.view,
-            anchorX: state.anchorX,
-            anchorY: state.anchorY,
-            openWidth: state.openWidth,
+            anchorX: seamRetired ? null : state.anchorX,
+            anchorY: seamRetired ? null : state.anchorY,
+            openWidth: seamRetired ? 0 : state.openWidth,
             contentWidth: state.contentWidth,
             hidden: state.hidden,
             poster: state.poster,

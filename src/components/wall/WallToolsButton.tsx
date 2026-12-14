@@ -247,24 +247,8 @@ export function WallToolsSurface({ idPrefix, label, isDaylight, destination, ent
             </div>
 
             {!isDocked && above}
-            <SlideActionButton
-                docked={isDocked}
-                icon={isOpen ? X : Settings2}
-                title={label}
-                onActivate={() => {
-                    setIslandTrailsPanel(!isOpen);
-                    setIsOpen(open => {
-                        if (open) setShowHelp(false);
-                        return !open;
-                    });
-                }}
-                slideIcon={Command}
-                slideTitle={t('options.gridSlideTargetCommandPalette')}
-                onSlide={handleOpenCommandPalette}
-                isDaylight={isDaylight}
-                accentColor="var(--text-accent)"
-                accentForeground="var(--text-on-accent, #ffffff)"
-            />
+            {/* 工具/设置按钮（wall-tools-dock 内 `div.relative.w-12.h-12... > button`）已移除，
+                用户要求不再显示/占位。above（定位按钮）与队列浮岛保持不变。 */}
         </motion.div>
     );
 }
