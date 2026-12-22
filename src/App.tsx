@@ -105,6 +105,7 @@ import { useHifiWebRouteNotice } from './components/hifi/useHifiWebRouteNotice';
 import { isHifiRoute, useHifiTrackStore } from './services/hifi/hifiPlayback';
 import { installScriptingNativeBridge, publishScriptingQueue, registerScriptingQueueControl, seekScriptingPlayback } from './services/scriptingNativePlayer';
 import { installScriptingCacheBridge } from './services/scriptingCacheBridge';
+import { installScriptingWebPreferencesBridge } from './services/scriptingWebPreferencesBridge';
 import { hifiEngine } from './services/hifi/hifiEngine';
 import { selectHifiEngineConfig, useHifiSettingsStore } from './stores/useHifiSettingsStore';
 import { useElectronDisplaySleepBlocker } from './hooks/useElectronDisplaySleepBlocker';
@@ -382,7 +383,8 @@ export default function App() {
         const unregisterQueue = registerScriptingQueueControl(() => scriptingQueueHandlersRef.current);
         const unregisterBridge = installScriptingNativeBridge();
         const unregisterCache = installScriptingCacheBridge();
-        return () => { unregisterQueue(); unregisterBridge(); unregisterCache(); };
+        const unregisterWebPreferences = installScriptingWebPreferencesBridge();
+        return () => { unregisterQueue(); unregisterBridge(); unregisterCache(); unregisterWebPreferences(); };
     }, []);
 
     // Mirror the current play queue into the native Scripting app so its queue sheet can list
