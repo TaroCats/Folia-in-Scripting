@@ -92,6 +92,8 @@ import {
 import { useLocalTrackSortStore } from '../../../core/directory/useLocalTrackSortStore';
 import { formatAlbumDuration } from '../../../core/collection/albumDuration';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 interface GridViewProps {
     title: string;
     subtitle?: string;
@@ -2072,7 +2074,7 @@ export const GridView: React.FC<GridViewProps> = ({
                                         ? t('playlist.addFilteredTracksToQueue', { count: contextActionTracks.length })
                                         : t('navidrome.addToQueue')}
                                 </button>
-                                {onCollectAll && (
+                                {!SCRIPTING_WEB_ONLY && onCollectAll && (
                                     <button
                                         onClick={() => {
                                             if (contextActionTracks.length > 0) onCollectAll(contextActionTracks);

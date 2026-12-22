@@ -6,6 +6,8 @@ import { canOpenPlaylistPickerFor, openAddSongsToPlaylist } from '../../../store
 import { isStagePlaybackSong } from '../../../utils/appPlaybackGuards';
 import type { LatticeSongTile } from './latticeModel';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/components/app/lattice/LatticeQuickActions.tsx
 // Lattice 墙上歌曲海报右上角、指针停在海报上才出现的两颗按钮：加入速记簿、收藏到歌单（应用的歌单选择器，含「我喜欢」）。
 // 与资料库墙 bravais 的磁贴悬浮按钮（BravaisTileQuickActions）同一组动作；显隐只靠 CSS（Lattice.css 的 .lattice-quick），
@@ -27,7 +29,7 @@ const LatticeQuickActions = ({ tile, width, expanded }: LatticeQuickActionsProps
     if (width < LATTICE_QUICK_ACTIONS_MIN_WIDTH) return null;
     const { song } = tile;
     const buttons = [
-        ...(!isStagePlaybackSong(song)
+        ...(!SCRIPTING_WEB_ONLY && !isStagePlaybackSong(song)
             ? [{
                 id: 'collect',
                 label: t('scratchpad.collect'),

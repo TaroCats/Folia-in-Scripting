@@ -49,15 +49,20 @@ export type FoliaHomeActionId = 'folia-new-playlist' | 'folia-reorder-playlists'
  */
 export const resolveFoliaHomeActions = (
     state: { reorderableCount: number; importingPlaylist: boolean },
-): (LibraryHomeListAction & { id: FoliaHomeActionId })[] => [
-    { id: 'folia-new-playlist', labelKey: 'localMusic.createPlaylist', pending: false, disabled: false },
-    { id: 'folia-reorder-playlists', labelKey: 'home.foliaReorderPlaylists', pending: false, disabled: state.reorderableCount < 2 },
-    {
-        id: 'folia-import-playlist',
-        labelKey: state.importingPlaylist ? 'localMusic.importingPlaylist' : 'localMusic.importPlaylist',
-        titleKey: 'localMusic.importPlaylist',
-        pending: state.importingPlaylist,
-        disabled: state.importingPlaylist,
-    },
-    { id: 'folia-open-scratchpad', labelKey: 'scratchpad.open', pending: false, disabled: false },
-];
+): (LibraryHomeListAction & { id: FoliaHomeActionId })[] => {
+    const actions: (LibraryHomeListAction & { id: FoliaHomeActionId })[] = [
+        { id: 'folia-new-playlist', labelKey: 'localMusic.createPlaylist', pending: false, disabled: false },
+        { id: 'folia-reorder-playlists', labelKey: 'home.foliaReorderPlaylists', pending: false, disabled: state.reorderableCount < 2 },
+        {
+            id: 'folia-import-playlist',
+            labelKey: state.importingPlaylist ? 'localMusic.importingPlaylist' : 'localMusic.importPlaylist',
+            titleKey: 'localMusic.importPlaylist',
+            pending: state.importingPlaylist,
+            disabled: state.importingPlaylist,
+        },
+    ];
+    if (!(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__)) {
+        actions.push({ id: 'folia-open-scratchpad', labelKey: 'scratchpad.open', pending: false, disabled: false });
+    }
+    return actions;
+};

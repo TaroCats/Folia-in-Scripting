@@ -9,6 +9,8 @@ import { getSongTag, isSongUnavailable } from '../../../services/onlineMusic/son
 import { canResolveSongCatalogRef } from '../../../services/onlineMusic/catalogRefs';
 import { getProviderSongMetadata } from '../../../services/onlineMusic/songMetadata';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/components/app/search/SearchResultRow.tsx
 
 type SearchResultRowProps = {
@@ -146,7 +148,7 @@ const SearchResultRow: React.FC<SearchResultRowProps> = ({
                     {formatDuration(metadata.durationMs)}
                 </span>
                 {/* 行尾的三颗与队列那颗一样，宽屏上悬停或键盘聚焦这一行才出现（search.css 的 .search-row-action）。 */}
-                {!isUnavailable && onCollectTrack && (
+                {!SCRIPTING_WEB_ONLY && !isUnavailable && onCollectTrack && (
                     <button
                         type="button"
                         onClick={() => onCollectTrack(track)}

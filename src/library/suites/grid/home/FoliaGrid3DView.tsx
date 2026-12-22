@@ -33,11 +33,11 @@ const SECTION_ICONS: Record<FoliaHomeSection, React.ReactNode> = {
 /** 标签页签卡与卡之间的空隙（px）：歌单的两倍。 */
 const TAG_CARD_GAP = 96;
 
-const ACTION_ICONS: Record<FoliaHomeActionId, React.ReactNode> = {
+const ACTION_ICONS: Partial<Record<FoliaHomeActionId, React.ReactNode>> = {
     'folia-new-playlist': <ListPlus size={13} />,
     'folia-reorder-playlists': <ArrowUpDown size={13} />,
     'folia-import-playlist': <FileUp size={13} />,
-    'folia-open-scratchpad': <NotebookPen size={13} />,
+    ...((typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) ? {} : { 'folia-open-scratchpad': <NotebookPen size={13} /> }),
 };
 
 interface FoliaGrid3DViewProps {
@@ -85,11 +85,11 @@ export const FoliaGrid3DView: React.FC<FoliaGrid3DViewProps> = ({
         if (id === 'folia-new-playlist') openFoliaPlaylistDialog('create');
         else if (id === 'folia-reorder-playlists') openFoliaPlaylistDialog('reorder');
         else if (id === 'folia-import-playlist') playlistFileInputRef.current?.click();
-        else if (id === 'folia-open-scratchpad') useScratchpadStore.getState().setOpen(true);
+        else if (!(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) && id === 'folia-open-scratchpad') useScratchpadStore.getState().setOpen(true);
     };
     // 标签页签只留「打开速记簿」（新建、排序、导入是歌单的事）。
     const foliaActions = resolveFoliaHomeActions({ reorderableCount: folia.reorderableCount, importingPlaylist: actionState.importingPlaylist })
-        .filter(action => !onTags || action.id === 'folia-open-scratchpad');
+        .filter(action => !onTags || (!(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) && action.id === 'folia-open-scratchpad'));
     const tabs: DesktopGrid3DAction[] = FOLIA_HOME_SECTIONS.map(entry => ({
         id: entry.key,
         label: t(entry.labelKey),

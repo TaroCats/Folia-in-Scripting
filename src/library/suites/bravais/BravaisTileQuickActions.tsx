@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { BravaisItem } from './bravaisLayer';
 import type { BravaisFocusCardActions } from './BravaisFocusCardBody';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/library/suites/bravais/BravaisTileQuickActions.tsx
 // 歌曲磁贴与聚焦卡右上角悬浮才出现的两颗按钮：加入速记簿、收藏到歌单（应用的歌单选择器，含「我喜欢」）。
 // 显隐只靠 CSS（磁贴 :hover / 键盘聚焦，bravaisCollection.css 的 .bravais-tile-quick），不为悬停多一次 React 渲染；
@@ -25,7 +27,7 @@ const BravaisTileQuickActions: React.FC<BravaisTileQuickActionsProps> = ({ slotK
     const { t } = useTranslation();
     if (item.kind !== 'track' || item.unavailable) return null;
     const buttons = [
-        ...(actions.canCollect(item.key)
+        ...(!SCRIPTING_WEB_ONLY && actions.canCollect(item.key)
             ? [{ id: 'collect', label: t('scratchpad.collect'), icon: NotebookPen, run: () => actions.collect(slotKey) }]
             : []),
         ...(actions.canSaveToPlaylist(item.key)

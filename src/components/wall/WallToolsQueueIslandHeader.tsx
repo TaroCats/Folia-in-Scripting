@@ -8,12 +8,12 @@ import {
     type RefObject,
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Lock, NotebookPen, Save, Search, Trash2, X } from 'lucide-react';
+import { Lock, Save, Search, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useReducedMotionFor } from '../../hooks/useReducedMotionFor';
 import { setStatusMessage } from '../../stores/useStatusMessageStore';
-import { openScratchpadQueueCanvas } from '../../stores/useScratchpadStore';
 import type { WallToolsHost } from './wallToolsHost';
+
 
 // src/components/wall/WallToolsQueueIslandHeader.tsx
 // 队列浮岛（WallToolsQueueIsland）的头部：「播放队列 · N 首」、在速记簿里展开、搜索、存为歌单、清空。
@@ -69,8 +69,6 @@ type WallToolsQueueIslandHeaderProps = {
     isDragging: () => boolean;
     /** 搜索：状态在浮岛（列表要按它筛选），这里只画输入框和开关。 */
     search: QueueIslandSearch;
-    /** 在速记簿里展开队列之后：收起墙面工具面板（连同浮岛）。 */
-    onOpenScratchpad: () => void;
 };
 
 export type QueueIslandSearch = {
@@ -85,7 +83,7 @@ export type QueueIslandSearch = {
     onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
 };
 
-export function WallToolsQueueIslandHeader({ host, count, readOnly, canSave, announce, isDragging, search, onOpenScratchpad }: WallToolsQueueIslandHeaderProps) {
+export function WallToolsQueueIslandHeader({ host, count, readOnly, canSave, announce, isDragging, search }: WallToolsQueueIslandHeaderProps) {
     const { t } = useTranslation();
     const reduceMotion = useReducedMotionFor('uiMicroMotion');
     const headerRef = useRef<HTMLElement>(null);
@@ -216,22 +214,6 @@ export function WallToolsQueueIslandHeader({ host, count, readOnly, canSave, ann
                         <Lock aria-hidden="true" />
                         <span className="sr-only">{t('wallTools.queueStageReadOnly')}</span>
                     </span>
-                )}
-                {!naming && count > 0 && (
-                    <button
-                        type="button"
-                        className="lattice-tools-island-header-action"
-                        data-queue-island-action="scratchpad"
-                        aria-label={t('scratchpad.openQueueCanvas')}
-                        title={t('scratchpad.openQueueCanvas')}
-                        onClick={() => {
-                            stopClearPending();
-                            openScratchpadQueueCanvas();
-                            onOpenScratchpad();
-                        }}
-                    >
-                        <NotebookPen aria-hidden="true" />
-                    </button>
                 )}
                 {!naming && count > 0 && (
                     <button

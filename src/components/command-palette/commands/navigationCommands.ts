@@ -42,7 +42,7 @@ export const navigationCommands: CommandPaletteCommand[] = [
         execute: (_input, context) => context.navigation.toggleBrowserFullscreen(),
     },
     {
-        ...createHomeTabCommand('folia', 'Open Folia playlists', 'Open the Folia home tab', ['folia', 'folia playlists', 'scratchpad', '聚合歌单', 'Folia 歌单']),
+        ...createHomeTabCommand('folia', 'Open Folia playlists', 'Open the Folia home tab', ['folia', 'folia playlists', '聚合歌单', 'Folia 歌单']),
         // Hidden in settings, there is no Folia tab to open.
         isAvailable: () => useHomeLayoutSettingsStore.getState().showHomeTabFolia,
     },

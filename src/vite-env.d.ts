@@ -19,6 +19,8 @@ declare global {
   const __APP_VERSION_LABEL__: string;
   const __APP_RELEASE_CHANNEL__: string;
   const __DOCKER_STACK_VERSION__: string;
+  /** Scripting 本地包（FOLIA_NO_PWA=true）只保留简体中文，并移除 Web 专属入口。 */
+  const __SCRIPTING_WEB_ONLY__: boolean;
 
   interface Window {
     __FOLIA_RUNTIME_CONFIG__?: {

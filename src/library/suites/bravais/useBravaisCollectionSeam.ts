@@ -19,6 +19,8 @@ import type { useBravaisCollectionForms } from './useBravaisCollectionForms';
 import type { useBravaisMutationNotice } from './useBravaisMutationNotice';
 import { openRecommendationPreferences, useRecommendationPreferencesEntry } from '../../../components/recommendationPreferences/recommendationPreferencesEntry';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/library/suites/bravais/useBravaisCollectionSeam.ts
 // 集合层在缝与墙上的投影（设计稿 §10.2 / §10.6）：缝里标题下的描述、收藏星标、补页进度 / 续传、状态行、过滤输入位、每日推荐的日期步进、
 // 「⋯ 更多」与表单态；墙的内容规则（补页期间的循环周期、有限拼贴的规划条目数、过滤身份、首屏呼吸）；列表面板的排序
@@ -135,7 +137,7 @@ export const useBravaisCollectionSeam = (input: BravaisCollectionSeamInput) => {
             });
         }
         // 收进速记簿（core 的 collect-scope）：当前范围，过滤时只收匹配项，不动队列。
-        if (declares('collect-scope') && actions.capabilities.collect) {
+        if (!SCRIPTING_WEB_ONLY && declares('collect-scope') && actions.capabilities.collect) {
             items.push({
                 ...quick('collect-scratchpad', NotebookPen),
                 label: t('scratchpad.collectScope'),

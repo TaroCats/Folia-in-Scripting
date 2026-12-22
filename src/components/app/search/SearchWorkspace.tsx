@@ -21,6 +21,8 @@ import { collectToScratchpad } from '../../../stores/useScratchpadStore';
 import { canOpenPlaylistPickerFor, openAddSongsToPlaylist } from '../../../stores/useAddToPlaylistStore';
 import './search.css';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/components/app/search/SearchWorkspace.tsx
 // 搜索页：搜索框、来源（当前在线平台、已登录与无需登录的在线平台、有歌时的本地、配好了的 Navidrome，见 searchSources）、
 // 种类（单曲 / 专辑 / 歌单，在线平台搜得到几种就有几种），结果是一张列表；底下压着一幅随种类换站位、换来源时整幅
@@ -255,7 +257,7 @@ const SearchWorkspace: React.FC<SearchWorkspaceProps> = ({
                                         onScrollTopChange={setSearchScrollTop}
                                         onPlayTrack={onPlayTrack}
                                         onAddTrackToQueue={onAddTrackToQueue}
-                                        onCollectTrack={collectTrack}
+                                        onCollectTrack={SCRIPTING_WEB_ONLY ? undefined : collectTrack}
                                         canSaveTrackToPlaylist={canOpenPlaylistPickerFor}
                                         onSaveTrackToPlaylist={saveTrackToPlaylist}
                                         onOpenArtist={onOpenArtist}

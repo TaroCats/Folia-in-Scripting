@@ -124,8 +124,9 @@ const BravaisHomeExplore: React.FC<{
         };
         const declared = (action: 'explore-collect' | 'explore-save-to-playlist') => latest.current.declaredActions.actions.includes(action);
         return {
-            canCollectItem: (itemKey: string) => Boolean(songTileOf(itemKey) && declared('explore-collect') && latest.current.playback.collectTracks),
+            canCollectItem: (itemKey: string) => ((typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) ? false : Boolean(songTileOf(itemKey) && declared('explore-collect') && latest.current.playback.collectTracks)),
             onCollectItem: (itemKey: string) => {
+                if ((typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__)) return;
                 const tile = songTileOf(itemKey);
                 if (!tile || !declared('explore-collect')) return;
                 const { t: translate } = latest.current;

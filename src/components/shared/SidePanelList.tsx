@@ -7,6 +7,8 @@ import { getSizedCoverUrl } from '../../utils/coverUrl';
 import { getSongArtistLabel, getSongCoverUrl } from '../../services/onlineMusic/songMetadata';
 import { useSidePanelBottomPx } from '../../hooks/usePlayerBottomBarBottomPx';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 export interface SidePanelListProps<T> {
     isOpen: boolean;
     onClose: () => void;
@@ -222,7 +224,7 @@ export const TrackListItem = React.memo<{
                         {[artistName, sourceLabel, isUnavailable ? unavailableLabel : ''].filter(Boolean).join(' · ')}
                     </div>
                 </div>
-                {!isUnavailable && onCollect && (
+                {!SCRIPTING_WEB_ONLY && !isUnavailable && onCollect && (
                     <button
                         onClick={(e) => {
                             e.stopPropagation();

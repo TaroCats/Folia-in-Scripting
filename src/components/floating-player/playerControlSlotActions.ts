@@ -68,7 +68,7 @@ export const PLAYER_CONTROL_SLOT_OPTIONS: readonly { id: PlayerControlSlotAction
     { id: 'song-wall', icon: PanelsTopLeft, labelKey: 'options.playerControlSlotAction_songWall' },
     { id: 'sleep-timer', icon: Timer, labelKey: 'options.playerControlSlotAction_sleepTimer' },
     { id: 'locate', icon: Crosshair, labelKey: 'options.playerControlSlotAction_locate' },
-    { id: 'mark-moment', icon: Pin, labelKey: 'options.playerControlSlotAction_markMoment' },
+    ...(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__ ? [] : [{ id: 'mark-moment' as const, icon: Pin, labelKey: 'options.playerControlSlotAction_markMoment' }]),
     { id: 'add-to-playlist', icon: Star, labelKey: 'options.playerControlSlotAction_addToPlaylist' },
     { id: 'subtitles', icon: Captions, labelKey: 'options.playerControlSlotAction_subtitles' },
     { id: 'lyric-style', icon: LayoutGrid, labelKey: 'options.playerControlSlotAction_lyricStyle' },
@@ -78,7 +78,7 @@ export const PLAYER_CONTROL_SLOT_OPTIONS: readonly { id: PlayerControlSlotAction
  * 槽位动作和命令面板里做同一件事的那条命令。歌词时间轴没有对应命令，不在表里。
  * 用来判断「面板里常用的这条命令能不能放进槽位」。
  */
-export const PLAYER_CONTROL_SLOT_COMMAND_IDS: Readonly<Record<Exclude<PlayerControlSlotActionId, 'lyrics-timeline'>, string>> = {
+export const PLAYER_CONTROL_SLOT_COMMAND_IDS = {
     loop: 'playback-loop',
     prev: 'playback-prev',
     next: 'playback-next',
@@ -89,11 +89,11 @@ export const PLAYER_CONTROL_SLOT_COMMAND_IDS: Readonly<Record<Exclude<PlayerCont
     'song-wall': 'navigate-lattice',
     'sleep-timer': 'sleep-timer',
     locate: 'locate-playing-song',
-    'mark-moment': 'song-notes-mark-moment',
+    ...(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__ ? {} : { 'mark-moment': 'song-notes-mark-moment' }),
     'add-to-playlist': 'playback-add-to-playlist',
     subtitles: 'settings-subtitles',
     'lyric-style': 'visualizer-picker',
-};
+} as Readonly<Record<Exclude<PlayerControlSlotActionId, 'lyrics-timeline'>, string>>;
 
 /** 命令 id 反查槽位动作；不是任何槽位动作的命令返回 null。 */
 export const playerControlSlotActionForCommand = (commandId: string): PlayerControlSlotActionId | null => {
@@ -207,16 +207,26 @@ export const resolvePlayerControlSlot = (
                 onActivate: () => context.invokeCommandById(PLAYER_CONTROL_SLOT_COMMAND_IDS.locate),
                 labelKey: 'options.playerControlSlotAction_locate',
             };
-        case 'mark-moment':
+        case (typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__ ? '__disabled__' : 'mark-moment'): {
+            if (typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) {
+                return {
+                    icon: ChartBar,
+                    filled: false,
+                    active: false,
+                    disabled: !context.hasLyrics,
+                    onActivate: context.onToggleTimeline,
+                    labelKey: 'options.playerControlSlotAction_lyricsTimeline',
+                };
+            }
             return {
                 icon: Pin,
                 filled: false,
                 active: false,
-                // 和命令同一套判断：没在播、或是外部播放器的舞台歌，就不能记。
                 disabled: !context.canInvokeCommandById(PLAYER_CONTROL_SLOT_COMMAND_IDS['mark-moment']),
                 onActivate: anchor => openSongNotePin(anchor),
                 labelKey: 'options.playerControlSlotAction_markMoment',
             };
+        }
         case 'add-to-playlist':
         case 'subtitles':
         case 'lyric-style': {

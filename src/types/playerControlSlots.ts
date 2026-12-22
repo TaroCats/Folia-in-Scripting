@@ -34,7 +34,7 @@ export const PLAYER_CONTROL_SLOT_ACTION_IDS: readonly PlayerControlSlotActionId[
     'song-wall',
     'sleep-timer',
     'locate',
-    'mark-moment',
+    ...(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__ ? [] : ['mark-moment' as const]),
     'add-to-playlist',
     'subtitles',
     'lyric-style',
@@ -54,7 +54,7 @@ export const DEFAULT_CAPSULE_ISLAND: readonly PlayerControlSlotActionId[] = [
     'add-to-playlist',
     'shuffle',
     'subtitles',
-    'mark-moment',
+    ...(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__ ? [] : ['mark-moment' as const]),
     'lyric-style',
 ];
 

@@ -1,6 +1,4 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { loadLucideIcons, resolveLucideIcon, resolveLucideIconNames } from '../../../services/lucideIconResolver';
+import { loadLucideIcons, resolveLucideIconNames, resolveLucideIconNode } from '../../../services/lucideIconResolver';
 
 // src/components/visualizer/sonnet/sonnetIcons.ts
 // Validates theme icon names and produces cacheable SVG data URLs for Pixi.
@@ -85,15 +83,23 @@ export const buildSonnetIconDataUrl = (
     strokeWidth: number,
     size: number,
 ) => {
-    const Icon = resolveLucideIcon(name);
-    if (!Icon) return null;
-    const markup = renderToStaticMarkup(React.createElement(Icon, {
-        size,
-        color,
-        strokeWidth,
-        absoluteStrokeWidth: true,
-        fill: 'none',
-        xmlns: 'http://www.w3.org/2000/svg',
-    }));
+    const node = resolveLucideIconNode(name);
+    if (!node) return null;
+    const escape = (value: unknown) => String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const renderNode = ([tag, attrs, children]: unknown[]): string => {
+        const attrText = Object.entries((attrs ?? {}) as Record<string, unknown>)
+            .filter(([key]) => key !== 'key')
+            .map(([key, value]) => ` ${key}="${escape(value)}"`)
+            .join('');
+        const inner = Array.isArray(children) ? children.map(child => renderNode(child as unknown[])).join('') : '';
+        return `<${tag}${attrText}>${inner}</${tag}>`;
+    };
+    // 等价于 lucide-react 的 renderToStaticMarkup（absoluteStrokeWidth 按 24/size 折算），
+    // 避免为一张图标贴图把整个 react-dom/server 打进主包。
+    const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${escape(color)}" stroke-width="${strokeWidth * 24 / size}" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-${escape(name)}" aria-hidden="true">${node.map(child => renderNode(child as unknown[])).join('')}</svg>`;
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
 };

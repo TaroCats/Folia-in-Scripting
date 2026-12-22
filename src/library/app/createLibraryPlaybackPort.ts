@@ -5,6 +5,8 @@ import type { HomeSurfaceProps } from '../../components/app/home/homeSurfaceType
 import { collectToScratchpad } from '../../stores/useScratchpadStore';
 import { canOpenPlaylistPickerFor, openAddSongsToPlaylist } from '../../stores/useAddToPlaylistStore';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/library/app/createLibraryPlaybackPort.ts
 // 把首页 surface 上的播放回调装配成 Library Core 的播放端口。核心层只说「播这首、以这些为队列」，
 // 队列怎么建、本地与 Navidrome 走哪条入队路径，仍由应用现有的播放控制器决定。
@@ -46,10 +48,12 @@ export const createLibraryPlaybackPort = (surface: PlaybackSurface): LibraryPlay
     enqueueAll: (tracks, options) => surface.onAddAllToQueue?.(tracks, options),
     // fb3：宿主的播放开关原样转交（「留在原处」时网格卡片上正在播放的那首的播放键用它）。
     togglePlayback: surface.onTogglePlayback,
-    // 速记簿：收进来不动队列（提示由速记簿自己报）。
-    collectTracks: (tracks, origin) => {
-        collectToScratchpad(tracks, origin);
-    },
+    // 速记簿：收进来不动队列（提示由速记簿自己报）。Scripting Web 版本不提供速记簿。
+    ...(SCRIPTING_WEB_ONLY ? {} : {
+        collectTracks: (tracks, origin) => {
+            collectToScratchpad(tracks, origin);
+        },
+    }),
     // 卡片上的「收藏到歌单」：应用的歌单选择器（与播放页的星标同一个），按歌自己的来源列歌单，在线歌还有「我喜欢」。
     pickPlaylistFor: tracks => {
         if (tracks.length > 0) openAddSongsToPlaylist(tracks);

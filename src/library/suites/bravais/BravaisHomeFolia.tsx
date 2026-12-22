@@ -31,11 +31,11 @@ import { quickPriority } from './bravaisSeamQuickCells';
 //   一直是有限墙（不循环重复），卡与卡之间的空隙更宽（bravais.css 的 data-bravais-kind="tag"）。
 // 层的 key 都是 `home:folia`（换页签整面翻牌，同本地的几行）。
 
-const ACTION_ICONS: Record<FoliaHomeActionId, LucideIcon> = {
+const ACTION_ICONS: Partial<Record<FoliaHomeActionId, LucideIcon>> = {
     'folia-new-playlist': ListPlus,
     'folia-reorder-playlists': ArrowUpDown,
     'folia-import-playlist': FileMusic,
-    'folia-open-scratchpad': NotebookPen,
+    ...((typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) ? {} : { 'folia-open-scratchpad': NotebookPen }),
 };
 
 export const BravaisHomeFolia: React.FC<{
@@ -70,12 +70,12 @@ export const BravaisHomeFolia: React.FC<{
     // 标签页签只留「打开速记簿」（新建、排序、导入是歌单的事）。
     const foliaActions = resolveFoliaHomeActions({ reorderableCount: folia.reorderableCount, importingPlaylist: actionState.importingPlaylist })
         .filter(action => action.id !== 'folia-import-playlist' || canImport)
-        .filter(action => !onTags || action.id === 'folia-open-scratchpad');
+        .filter(action => !onTags || (!(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) && action.id === 'folia-open-scratchpad'));
     const runAction = (id: string) => {
         if (id === 'folia-new-playlist') openFoliaPlaylistDialog('create');
         else if (id === 'folia-reorder-playlists') openFoliaPlaylistDialog('reorder');
         else if (id === 'folia-import-playlist') playlistFileInputRef.current?.click();
-        else if (id === 'folia-open-scratchpad') useScratchpadStore.getState().setOpen(true);
+        else if (!(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) && id === 'folia-open-scratchpad') useScratchpadStore.getState().setOpen(true);
     };
     const runActionRef = useRef(runAction);
     runActionRef.current = runAction;

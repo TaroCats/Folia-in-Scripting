@@ -115,7 +115,14 @@ export const traditionalLocalePlugin = () => ({
         return id === VIRTUAL_MODULE_ID ? RESOLVED_VIRTUAL_MODULE_ID : null;
     },
     load(id) {
-        return id === RESOLVED_VIRTUAL_MODULE_ID ? renderTraditionalLocale() : null;
+        if (id !== RESOLVED_VIRTUAL_MODULE_ID) {
+            return null;
+        }
+        // Scripting 本地包只保留简体中文，繁中文案不生成、不进 main chunk；单测与在线构建照旧。
+        if (process.env.FOLIA_NO_PWA === 'true') {
+            return 'export default {};';
+        }
+        return renderTraditionalLocale();
     },
     configureServer(server) {
         server.watcher.add(ZH_LOCALE_PATH);

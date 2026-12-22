@@ -237,7 +237,7 @@ export const AddToPlaylistHost: React.FC<AddToPlaylistHostProps> = ({
     // 对话框顶上的「要放进去的歌」：一首写歌名与歌手 · 来源，一组写首数、前几首的名字与来源，封面最多叠三张。
     const subject = useMemo<PlaylistSelectionSubject | undefined>(() => {
         if (!currentSong) return undefined;
-        const source = isMultiSource ? '' : isLocal ? t('scratchpad.sourceLocal') : isNavidrome ? t('navidrome.title') : onlineProviderLabel;
+        const source = isMultiSource ? '' : isLocal ? t('localMusic.folder') : isNavidrome ? t('navidrome.title') : onlineProviderLabel;
         const coverUrls = targetSongs.slice(0, 3).map(song => getSongCoverUrl(song) ?? '').filter(Boolean);
         if (targetSongs.length === 1) {
             return {
@@ -278,10 +278,13 @@ export const AddToPlaylistHost: React.FC<AddToPlaylistHostProps> = ({
         rememberLastFoliaPlaylistId(playlist.id);
         const message = describeFoliaAddResult(result, playlist.isFavorite ? t('localMusic.favoritePlaylist') : playlist.name, t);
         // 按下去清的是整本：只在交来的这一批就是整本、而且没有一首没收进去时才给（存一行、一组、选中的几首不给）。
-        const batchKeys = new Set(targetSongs.map(foliaPlaylistEntryKeyOf));
-        const notebook = useScratchpadStore.getState().entries;
-        const offerClear = origin === 'scratchpad' && message.type !== 'error' && result.rejected === 0
-            && notebook.length > 0 && notebook.every(entry => batchKeys.has(foliaPlaylistEntryKeyOf(entry.song)));
+        let offerClear = false;
+        if (!(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__)) {
+            const batchKeys = new Set(targetSongs.map(foliaPlaylistEntryKeyOf));
+            const notebook = useScratchpadStore.getState().entries;
+            offerClear = origin === 'scratchpad' && message.type !== 'error' && result.rejected === 0
+                && notebook.length > 0 && notebook.every(entry => batchKeys.has(foliaPlaylistEntryKeyOf(entry.song)));
+        }
         setStatusMessage({
             ...message,
             ...(offerClear ? {

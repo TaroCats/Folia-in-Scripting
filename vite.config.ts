@@ -133,6 +133,479 @@ function devLyricProxyPlugin() {
   };
 }
 
+/*
+ * Scripting 本地包的构建期裁剪：
+ *   - 只用简体中文界面（脚本设置页只有中文，WebView 也不提供语言切换），其余语言包替换成空对象；
+ *   - Ponder 教程层已从主界面移除，注册表替换成空表，避免把 20 多个教程目标打进 main chunk。
+ * 既保留源码里的 import 结构，又让 Rolldown 不打包这些内容。在线构建与单测仍使用完整实现。
+ */
+function scriptingLocaleTrimPlugin(root: string) {
+  const trimmedLocales = new Set(['en', 'in', 'vi']);
+  const ponderStub = [
+    'export const PONDER_TARGETS = {};',
+    'export const PONDER_TARGET_LIST = [];',
+    'export const registerPonderTarget = () => false;',
+    'export const unregisterPonderTarget = () => false;',
+    'export const findPonderTarget = () => null;',
+    'export const ponderTargetsByCategory = () => [];',
+    'export const resolveHoveredPonderTarget = () => null;',
+  ].join('\n');
+  // 扫描 src 中实际引用的 lucide 图标名，把 dynamicIconImports 裁剪成只含这些图标。
+  // lucide-react 本身不导出裁剪入口；这能在本地 WebView 包里省掉 ~1600 个未使用的图标 loader。
+  const pascal = (key: string) => key.replace(/(?:^|-)(\w)/g, (_, char: string) => char.toUpperCase());
+  const readTree = (dir: string, out: string[]) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== 'locales' && entry.name !== 'node_modules') readTree(full, out);
+      } else if (/\.(ts|tsx|js|jsx|json|css)$/.test(entry.name)) {
+        out.push(fs.readFileSync(full, 'utf8'));
+      }
+    }
+  };
+  let iconSource = '';
+  { const parts: string[] = []; readTree(path.join(root, 'src'), parts); iconSource = parts.join('\n'); }
+  const lucideDynamicId = path.resolve(root, 'node_modules/lucide-react/dist/esm/dynamicIconImports.mjs');
+  let lucideTrimmed: string | null = null;
+  const buildLucideTrimmed = () => {
+    if (lucideTrimmed !== null) return lucideTrimmed;
+    const raw = fs.readFileSync(lucideDynamicId, 'utf8');
+    const entries = [...raw.matchAll(/^\s*"([^"]+)": \(\) => import\('([^']+)'\),?$/gm)].map(m => ({ key: m[1]!, target: m[2]! }));
+    const kept = entries.filter(({ key }) => {
+      const name = pascal(key);
+      return new RegExp(`\\b${name}(?:Icon|Lucide)?\\b|\\bLucide${name}\\b`).test(iconSource)
+        || iconSource.includes(`'${key}'`) || iconSource.includes(`"${key}"`);
+    });
+    lucideTrimmed = `const dynamicIconImports = {\n${kept.map(({ key, target }) => `  ${JSON.stringify(key)}: () => import(${JSON.stringify(target)})`).join(',\n')}\n};\nexport default dynamicIconImports;\n`;
+    console.info(`[scripting-trim] lucide icons kept ${kept.length}/${entries.length}`);
+    return lucideTrimmed;
+  };
+  return {
+    name: 'folia-scripting-locale-trim',
+    enforce: 'pre' as const,
+    resolveId(source: string) {
+      // Scripting 宿主不提供本地音乐文件导入；HiFi 本地源规格读取用不到完整的 music-metadata。
+      // 保留同名导出，返回空 format 让调用方走已有的降级分支。
+      if (source === 'music-metadata') return '\0scripting-music-metadata';
+      return null;
+    },
+    load(id: string) {
+      if (id === '\0scripting-music-metadata') {
+        return 'export const parseBlob = async () => ({ format: {} });\nexport const parseBuffer = async () => ({ format: {} });\nexport default { parseBlob, parseBuffer };\n';
+      }
+      const file = id.split('?')[0].replace(/\\/g, '/');
+      if (file.endsWith('/src/components/perfCheck/PerfCheckOffer.tsx')) {
+        return 'const PerfCheckOffer = () => null;\nexport default PerfCheckOffer;\n';
+      }
+      if (file.endsWith('/src/components/app/PlayerPanel.tsx')) {
+        // Scripting 的控制由原生播放器与设置页提供，Web 不渲染右侧控制面板。
+        return 'const PlayerPanel = () => null;\nexport default PlayerPanel;\n';
+      }
+      if (file.endsWith('/src/components/UnifiedPanel.tsx')) {
+        return 'const UnifiedPanel = () => null;\nexport default UnifiedPanel;\n';
+      }
+      if (file.endsWith('/src/components/app/player-panel/usePlayerPanelModel.ts')) {
+        return 'const EMPTY_PANEL_MODEL = { panelProps: {} };\nexport const usePlayerPanelModel = () => EMPTY_PANEL_MODEL;\n';
+      }
+      if (file.endsWith('/src/components/panelTab/ThemeQuickEditor.tsx')) {
+        return 'const ThemeQuickEditorHost = () => null;\nexport default ThemeQuickEditorHost;\n';
+      }
+      if (file.endsWith('/src/components/WindowControls.tsx')) {
+        return 'const WindowControls = () => null;\nexport default WindowControls;\n';
+      }
+      if (file.endsWith('/src/components/command-palette/commands/settingsCommands.ts')) {
+        return [
+            "import type { CommandPaletteCommand } from '../types';",
+            "import { nowPlayingCardPositionCommand } from './nowPlayingCardPositionCommand';",
+            "import { sleepTimerCommand } from './sleepTimerCommand';",
+            "import { subtitleSettingsCommand } from './subtitleSettingsCommand';",
+            "import { lyricExportCommands } from './lyricExportCommands';",
+            'export const settingsCommands: CommandPaletteCommand[] = [',
+            '    sleepTimerCommand,',
+            '    nowPlayingCardPositionCommand,',
+            '    subtitleSettingsCommand,',
+            '    ...lyricExportCommands,',
+            '];',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/command-palette/sourceSwitchCommandsInstaller.ts')) {
+        return 'export const runSourceSwitch = async () => {};\nexport const buildInstalledSourceSwitchCommands = () => [];\nexport const installSourceSwitchCommands = () => {};\n';
+      }
+      if (file.endsWith('/src/services/localMusicService.ts')) {
+        return [
+            'export const EMBEDDED_METADATA_VERSION = 7;',
+            "export const LOCAL_MUSIC_UPDATED_EVENT = 'folia-local-music-updated';",
+            "export const LOCAL_MUSIC_SCAN_PROGRESS_EVENT = 'folia-local-music-scan-progress';",
+            'export class LocalFolderUnavailableError extends Error {}',
+            'export class LocalFolderAccessLostError extends LocalFolderUnavailableError {}',
+            "export async function querySavedHandlePermission() { return 'denied'; }",
+            'export function extractMetadataFromFilename() { return {}; }',
+            'export async function importFolder() { return []; }',
+            'export async function importDirectoryHandle() { return []; }',
+            'export async function matchLyrics() { return null; }',
+            'export async function deleteLocalSong() {}',
+            'export async function getAudioFromLocalSong() { return null; }',
+            'export async function getFileFromLocalSong() { return null; }',
+            'export async function getLocalSongArrayBuffer() { return null; }',
+            'export async function ensureLocalSongCoverAsset(song) { return song; }',
+            'export async function getAudioFromFile() { return ""; }',
+            'export async function deleteSongsByIds() {}',
+            'export async function removeImportedRoot() {}',
+            'export async function probeLocalRootAccess() { return []; }',
+            "export async function reauthorizeLocalRoot() { return 'failed'; }",
+            'export async function resyncFolder() { return []; }',
+            'export async function resyncAllFolders() { return []; }',
+            'export async function clearFolderIgnore() {}',
+            'export async function deleteFolderSongs() {}',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/services/sync/syncCoordinator.ts')) {
+        return [
+            'export const initializeSyncCoordinator = () => {};',
+            'export const syncNow = async () => null;',
+            'export const testSyncProviderConnection = async () => ({ ok: false });',
+            'export const pullRemoteVisualSettings = async () => null;',
+            'export const exportSyncLibraryBundle = async () => null;',
+            'export const isSyncLibraryExportBundle = () => false;',
+            'export const importSyncLibraryBundle = async () => null;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/services/sync/syncConfig.ts')) {
+        return [
+            'const EMPTY_SYNC_CONFIG = {};',
+            'const EMPTY_SYNC_STATUS = {};',
+            'export const getSyncConfig = () => EMPTY_SYNC_CONFIG;',
+            'export const saveSyncConfig = () => {};',
+            'export const isSyncConfigured = () => false;',
+            'export const getSyncStatus = () => EMPTY_SYNC_STATUS;',
+            'export const setSyncStatus = () => {};',
+            'export const subscribeSyncConfig = () => () => {};',
+            'export const subscribeSyncStatus = () => () => {};',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/services/sync/syncRepository.ts')) {
+        return [
+            'export const fetchRemoteSyncState = async () => null;',
+            'export const fetchRemoteSettingsIfNewer = async () => null;',
+            'export const pushRemoteSettings = async () => {};',
+            'export const getSyncedThemeForSong = async () => null;',
+            'export const saveSyncedThemeForSong = async () => {};',
+            'export const pushMissingLocalThemesToRemote = async () => {};',
+            'export const listAllRemoteThemeRecords = async () => [];',
+            'export const mergeLocalThemesIntoRecords = async () => {};',
+            'export const saveSyncLibraryBundleToLocalCache = async () => {};',
+            'export const pushSyncLibraryBundleToRemote = async () => {};',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/modal/UserGuideModal.tsx')) {
+        // Scripting WebView 里不展示 Ponder 教程层。
+        return 'export const UserGuideModal = () => null;\n';
+      }
+      if (
+        file.endsWith('/src/components/obs/ObsBrowserSourceApp.tsx')
+        || file.endsWith('/src/components/obs/ObsNowPlayingSourceApp.tsx')
+        || file.endsWith('/src/components/obs/ObsPlayerCapSourceApp.tsx')
+        || file.endsWith('/src/components/remote/RemoteControlApp.tsx')
+        || file.endsWith('/src/components/perfCheck/PerfCheckApp.tsx')
+      ) {
+        // Scripting WebView 只加载主界面，不挂载 OBS / 远程控制 / 性能检查窗口。
+        return 'const Stub = () => null;\nexport default Stub;\n';
+      }
+      if (file.endsWith('/src/components/perfCheck/openPerfCheck.ts')) {
+        return 'export const openPerfCheck = () => false;\n';
+      }
+      if (file.endsWith('/src/mods/runtime/mainWindowStart.ts')) {
+        // Scripting WebView 没有 window.electron.mods，模组客户端与宿主桥接都不会启动。
+        return 'export const startFoliumForMainWindow = async () => {};\nexport const noteFoliumFirstScreenMounted = () => {};\n';
+      }
+      if (file.endsWith('/src/mods/folium/registries/homeTabs.ts')) {
+        return [
+            "import { create } from 'zustand';",
+            'export const useFoliumHomeTabStore = create(() => ({ activeId: null }));',
+            'const EMPTY_ENTRIES = Object.freeze([]);',
+            "export const homeTabsRegistry = { name: 'homeTabs', register() { throw new Error('mods unavailable'); }, unregister() {}, unregisterAll() {}, get() { return null; }, list() { return EMPTY_ENTRIES; }, subscribe() { return () => {}; } };",
+            'export const closeFoliumHomeTab = () => useFoliumHomeTabStore.setState({ activeId: null });',
+            'export const selectFoliumHomeTab = () => false;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/folium/registries/tunings.tsx')) {
+        return [
+            'const EMPTY_ENTRIES = Object.freeze([]);',
+            "export const tuningsRegistry = { name: 'tunings', register() { throw new Error('mods unavailable'); }, unregister() {}, unregisterAll() {}, get() { return null; }, list() { return EMPTY_ENTRIES; }, subscribe() { return () => {}; } };",
+            'const EMPTY_TUNINGS = Object.freeze({});',
+            'export const readFoliumTunings = () => EMPTY_TUNINGS;',
+            'export const useFoliumTunings = () => EMPTY_TUNINGS;',
+            'export const FoliumTuningCards = () => null;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/folium/registries/visualizers.tsx')) {
+        return [
+            'export const foliumVisualizerMode = (id) => `mod:${id}`;',
+            'export const useFoliumVisualizerSettings = () => null;',
+            'const EMPTY_ENTRIES = Object.freeze([]);',
+            "export const visualizersRegistry = { name: 'visualizers', register() { throw new Error('mods unavailable'); }, unregister() {}, unregisterAll() {}, get() { return null; }, list() { return EMPTY_ENTRIES; }, subscribe() { return () => {}; } };",
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/folium/registries/backgrounds.tsx')) {
+        return [
+            'export const foliumBackgroundMode = (id) => `mod:${id}`;',
+            'const EMPTY_ENTRIES = Object.freeze([]);',
+            "export const backgroundsRegistry = { name: 'backgrounds', register() { throw new Error('mods unavailable'); }, unregister() {}, unregisterAll() {}, get() { return null; }, list() { return EMPTY_ENTRIES; }, subscribe() { return () => {}; } };",
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/folium/registries/stageLayers.tsx')) {
+        return [
+            'const EMPTY_ENTRIES = Object.freeze([]);',
+            "export const stageLayersRegistry = { name: 'stageLayers', register() { throw new Error('mods unavailable'); }, unregister() {}, unregisterAll() {}, get() { return null; }, list() { return EMPTY_ENTRIES; }, subscribe() { return () => {}; } };",
+            'export const FoliumStageLayerSlot = () => null;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/folium/registries/remoteActions.ts')) {
+        return [
+            'const EMPTY_ENTRIES = Object.freeze([]);',
+            "export const remoteActionsRegistry = { name: 'remote.actions', register() { throw new Error('mods unavailable'); }, unregister() {}, unregisterAll() {}, get() { return null; }, list() { return EMPTY_ENTRIES; }, subscribe() { return () => {}; } };",
+            "export const registerRemoteActions = () => { throw new Error('mods unavailable'); };",
+            'export const subscribeRemoteActions = () => () => {};',
+            'export const resolveRemoteActions = () => [];',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/folium/registries/globalShortcutCommands.ts')) {
+        return [
+            'const EMPTY_IDS = new Set();',
+            'export const getFoliumGlobalShortcutCommandIds = () => EMPTY_IDS;',
+            'export const useFoliumGlobalShortcutCommandIds = () => EMPTY_IDS;',
+            'const EMPTY_SHORTCUTS = { commands: [], missing: [], describeMissing: () => null };',
+            'export const useFoliumGlobalShortcutCommands = () => EMPTY_SHORTCUTS;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/runtime/queue/queueReplaceUndo.ts')) {
+        return [
+            "import { create } from 'zustand';",
+            'export const useFoliumQueueUndoStore = create(() => ({ modId: null }));',
+            'export const setFoliumQueueUndoWriter = () => {};',
+            'export const holdFoliumQueueUndo = () => {};',
+            'export const promptFoliumQueueReplaced = () => {};',
+            'export const undoFoliumQueueReplace = () => false;',
+            'export const resetFoliumQueueUndoForTest = () => {};',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/mods/runtime/clientLoader.ts')) {
+        // Scripting WebView 没有 window.electron.mods，模组客户端不会加载，音源/扩展注册表也无需打包。
+        return [
+            'export const FOLIUM_START_LIMIT_MS = 5000;',
+            'export const reconcileFoliumClients = async () => {};',
+            'export const initFoliumClients = async () => {};',
+            'export const isFoliumSourceMod = (mod) => mod.kind === "source";',
+            'export const startsIn = () => false;',
+            'export const foliumSourceClientsSettled = async () => {};',
+            'export const onFoliumClientStarted = () => () => {};',
+            'export const getFoliumClientStart = () => undefined;',
+            'export const foliumModName = (modId) => modId;',
+            'export const getFoliumModList = () => null;',
+            'export const onFoliumModListChanged = () => () => {};',
+            'export const isFoliumClientActive = () => false;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/command-palette/commands/modsCommands.ts')) {
+        // Scripting 没有模组系统，相关命令仅桌面 Electron 可用。
+        return 'export const modsCommands = [];\n';
+      }
+      if (file.endsWith('/src/components/qishui-retired/QishuiRetiredPrompt.tsx')) {
+        return 'export const QishuiRetiredPrompt = () => null;\n';
+      }
+      if (file.endsWith('/src/library/app/useLibraryAccountController.ts')) {
+        // Scripting 未配置网易云/QQ/酷狗音源，在线账户控制器退化为空快照。
+        return [
+            'const SNAPSHOT = {',
+            "    providers: [],",
+            "    activeProviderId: 'netease',",
+            '    login: null,',
+            '    pendingSwitch: null,',
+            "    logout: { status: 'idle' },",
+            "    sync: { status: 'idle', providerId: null },",
+            '    lastLoginCompletion: null,',
+            '    setup: null,',
+            '};',
+            "const unavailable = async (providerId) => ({ status: 'unavailable', providerId, reason: 'not-configured' });",
+            'const controller = {',
+            '    getSnapshot: () => SNAPSHOT,',
+            '    subscribe: () => () => {},',
+            '    dispose: () => {},',
+            '    selectProvider: unavailable,',
+            '    requestSwitch: unavailable,',
+            '    startLogin: unavailable,',
+            "    confirmSwitch: async (requestId) => ({ status: 'stale', requestId }),",
+            "    cancelSwitch: (requestId) => ({ status: 'stale', requestId }),",
+            "    closeLogin: () => ({ status: 'closed' }),",
+            '    restartLocalService: unavailable,',
+            "    buildLoginDiagnosticReport: async () => ({ status: 'unavailable' }),",
+            "    completeFormLogin: async () => ({ status: 'unavailable' }),",
+            "    submitFormLogin: async () => ({ status: 'unavailable' }),",
+            "    logout: async () => ({ status: 'unavailable' }),",
+            "    syncAccount: async () => ({ status: 'unavailable' }),",
+            "    openSetup: async () => ({ status: 'unavailable' }),",
+            "    runSetupAction: async () => ({ status: 'unavailable' }),",
+            '    finishSetup: async () => {},',
+            '};',
+            'export const useLibraryAccountController = () => controller;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/library/core/account/useLibraryAccount.ts')) {
+        return [
+            "const SNAPSHOT = { providers: [], activeProviderId: 'netease', login: null, pendingSwitch: null, logout: { status: 'idle' }, sync: { status: 'idle', providerId: null }, lastLoginCompletion: null, setup: null };",
+            'export const useLibraryAccountSelector = (controller, selector) => selector(controller.getSnapshot());',
+            'export const selectAccountSyncPending = () => false;',
+            'export const selectAccountSyncProviderId = () => null;',
+            'export const translateLoginSelfCheck = () => null;',
+            "export const translateProviderSwitch = (t, request, providers) => ({ request, title: '', description: '' });",
+            "export const resolveLoginSessionReportRoute = () => ({ kind: 'none' });",
+            'export const useLibraryAccountLogin = () => null;',
+            'export const useLibraryAccountPendingSwitch = () => null;',
+            'const EMPTY_PROVIDERS = { providers: [], activeProviderId: \'netease\' };',
+            'export const useLibraryAccountProviders = () => EMPTY_PROVIDERS;',
+            'const EMPTY_ACCOUNT_VIEW = { snapshot: SNAPSHOT, pendingSwitch: null };',
+            'export const useLibraryAccount = () => EMPTY_ACCOUNT_VIEW;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/DevDebugOverlay.tsx') || file.endsWith('/src/components/debug/MemoryMonitorWindow.tsx')) {
+        return 'const Stub = () => null;\nexport default Stub;\n';
+      }
+      if (file.endsWith('/src/stores/useScratchpadStore.ts')) {
+        // Scripting Web 版本不提供速记簿；保留同名导出，让其余界面里的调用退化为空操作。
+        return [
+            "import { create } from 'zustand';",
+            "export const SCRATCHPAD_STORAGE_KEY = 'folia_scratchpad_entries';",
+            'export const SCRATCHPAD_CAPACITY = 1000;',
+            "const EMPTY_STATE = { entries: [], open: false, covered: false, expanded: false, tab: 'notes', setOpen() {}, setCovered() {}, setTab() {}, setExpanded() {}, clear() {}, add() { return { added: 0, duplicates: 0, rejected: 0 }; } };",
+            'export const useScratchpadStore = create(() => EMPTY_STATE);',
+            'export const collectToScratchpad = () => ({ added: 0, duplicates: 0, rejected: 0 });',
+            'export const toggleScratchpad = () => {};',
+            'export const openScratchpadQueueCanvas = () => {};',
+            'export const toScratchpadSong = (song) => song;',
+            'export const appendScratchpadEntries = (entries) => ({ entries, result: { added: 0, duplicates: 0, rejected: 0 } });',
+            "export const scratchpadGroupKey = () => '';",
+            'export const groupScratchpadEntries = () => [];',
+            'export const moveWithinGroup = (entries) => entries;',
+            'export const parseStoredScratchpad = () => [];',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/stores/useScratchpadSettingsStore.ts')) {
+        return [
+            "import { create } from 'zustand';",
+            'export const SCRATCHPAD_HANDLE_POSITION_DEFAULT = 0;',
+            "export const SCRATCHPAD_HANDLE_STYLES = ['strip', 'line', 'dot', 'shapes'];",
+            "export const SCRATCHPAD_HANDLE_STYLE_DEFAULT = 'strip';",
+            'export const isScratchpadHandleStyle = (value) => SCRATCHPAD_HANDLE_STYLES.includes(value);',
+            'export const SCRATCHPAD_HANDLE_STYLE_LABEL_KEYS = {};',
+            "const EMPTY_STATE = { showHandle: false, handlePosition: 0, handleStyle: 'strip', setShowHandle() {}, setHandlePosition() {}, setHandleStyle() {}, toggleShowHandle() {} };",
+            'export const useScratchpadSettingsStore = create(() => EMPTY_STATE);',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/app/scratchpad/ScratchpadHost.tsx') || file.endsWith('/src/components/app/scratchpad/ScratchpadHandleRest.tsx')) {
+        return 'const Stub = () => null;\nexport default Stub;\n';
+      }
+      if (file.endsWith('/src/components/app/scratchpad/useScratchpadPlayback.ts')) {
+        return [
+            'const EMPTY_PORT = Object.freeze({});',
+            'export const useScratchpadPlayback = () => EMPTY_PORT;',
+            'export const useScratchpadQueuePort = () => EMPTY_PORT;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/song-notes/SongNoteProgress.tsx')) {
+        return [
+            'export const SongNoteMarks = () => null;',
+            'export const SongNotePinHost = () => null;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/song-notes/useSongNoteTagCards.ts')) {
+        return [
+            'const EMPTY_CARDS = Object.freeze([]);',
+            'export const songNoteTagOfCard = () => null;',
+            'export const useSongNoteTagCards = () => EMPTY_CARDS;',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/song-notes/songNoteNavigation.ts')) {
+        return 'export const openSongComments = () => {};\nexport const openSongNoteTag = () => {};\n';
+      }
+      if (file.endsWith('/src/components/song-notes/songNotePin.ts')) {
+        return [
+            "import { create } from 'zustand';",
+            'export const useSongNotePinStore = create(() => ({ pending: null, blurClosedAt: 0 }));',
+            'export const playingNoteSong = () => null;',
+            'export const markSongMoment = () => {};',
+            'export const openSongNotePin = () => {};',
+            'export const closeSongNotePin = () => {};',
+            '',
+        ].join('\n');
+      }
+      if (file.endsWith('/src/components/command-palette/commands/scratchpadCommands.ts')) {
+        return 'export const scratchpadCommands = [];\n';
+      }
+      if (file.endsWith('/src/components/command-palette/commands/songNoteCommands.ts')) {
+        return 'export const songNoteCommands = [];\n';
+      }
+      if (file.endsWith('/src/components/command-palette/songNoteTagCommandsInstaller.ts')) {
+        return 'export const installSongNoteTagCommands = () => {};\n';
+      }
+      if (file.endsWith('/src/components/modal/settings/pages/storage/SongNotesTransferRows.tsx')) {
+        return 'export const SongNotesTransferRows = () => null;\n';
+      }
+      const match = /\/src\/i18n\/locales\/([^/]+)\.ts$/.exec(file);
+      if (match && match[1] === 'zh-CN') {
+        // Scripting Web 不提供速记簿 / 歌曲时刻，连语言包里的相关文案也裁掉。
+        const source = fs.readFileSync(file, 'utf8')
+            .replace(/export\s+default\s+/, 'return ')
+            .replace(/\s+as\s+const\s*;?\s*$/, ';');
+        const prune = (value: any): any => {
+          if (Array.isArray(value)) return value.map(prune);
+          if (value && typeof value === 'object') {
+            const out: Record<string, any> = {};
+            for (const [key, child] of Object.entries(value)) {
+              if (/scratchpad|songNotes|song-notes|grid-collect-filtered/i.test(key)) continue;
+              out[key] = prune(child);
+            }
+            return out;
+          }
+          return value;
+        };
+        const locale = new Function(source)();
+        return `export default ${JSON.stringify(prune(locale))};`;
+      }
+      if (match && trimmedLocales.has(match[1])) {
+        return 'export default {};';
+      }
+      if (file.endsWith('/src/components/ponder/ponderRegistry.ts')) {
+        return ponderStub;
+      }
+      if (file.endsWith('/lucide-react/dist/esm/dynamicIconImports.mjs')) {
+        return buildLucideTrimmed();
+      }
+      return null;
+    },
+  };
+}
+
 export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig> {
   let commitHash = '';
   if (process.env.VERCEL_GIT_COMMIT_SHA) {
@@ -213,7 +686,8 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
   return {
     base: process.env.ELECTRON === 'true' ? './' : '/',
     worker: {
-      format: 'es'
+      format: 'es',
+      ...(localBundle ? { plugins: () => [scriptingLocaleTrimPlugin(process.cwd())] } : {}),
     },
     optimizeDeps: {
       // The app's own pages only. Left to its default (every **/*.html under the root) the startup
@@ -305,6 +779,7 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
     plugins: [
       devLyricProxyPlugin(),
       commandPinyinPlugin(),
+      ...(localBundle ? [scriptingLocaleTrimPlugin(process.cwd())] : []),
       traditionalLocalePlugin(),
       webSourcePlugin(),
       icuFoliaDataPlugin(),
@@ -364,7 +839,8 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       '__APP_VERSION__': JSON.stringify(JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')).version),
       '__APP_VERSION_LABEL__': JSON.stringify(appVersionLabel),
       '__APP_RELEASE_CHANNEL__': JSON.stringify(appReleaseChannel),
-      '__DOCKER_STACK_VERSION__': JSON.stringify(dockerStackVersion)
+      '__DOCKER_STACK_VERSION__': JSON.stringify(dockerStackVersion),
+      '__SCRIPTING_WEB_ONLY__': JSON.stringify(localBundle),
     },
     resolve: {
       alias: {

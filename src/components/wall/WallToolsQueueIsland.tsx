@@ -364,7 +364,6 @@ export function WallToolsQueueIsland({ id, host, trailsPanel = false, onClosePan
                 announce={announce}
                 isDragging={isDragging}
                 search={search}
-                onOpenScratchpad={onClosePanel}
             />
             <div ref={frameRef} className={drag ? 'lattice-tools-island-list is-dragging' : 'lattice-tools-island-list'}>
                 {count === 0 ? (

@@ -8,6 +8,9 @@ import vi from './locales/vi.ts';
 import { resolveMissingTranslation } from './missingTranslation';
 import { isPerfCheckSurface } from '../utils/appSurface';
 
+// Scripting 本地包只带 zh-CN，避免 en / in / vi 大文案进入 main chunk。
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 /*
  * Chinese fallback for keys the active locale does not contain.
  * zh-CN is flattened when this module loads into one dotted-key map, which
@@ -59,6 +62,10 @@ const normalizeChineseLanguage = (value: string): 'zh-CN' | 'zh-TW' => {
 };
 
 const normalizeSupportedLanguage = (value: string | null | undefined): Exclude<AppLanguagePreference, 'system'> => {
+  if (SCRIPTING_WEB_ONLY) {
+    return 'zh-CN';
+  }
+
   if (!value) {
     return 'en';
   }
@@ -145,12 +152,14 @@ i18n
         translation: vi
       }
     },
-    fallbackLng: 'en',
+    fallbackLng: SCRIPTING_WEB_ONLY ? 'zh-CN' : 'en',
     parseMissingKeyHandler: (key: string, defaultValue?: string): string => (
       resolveMissingTranslation(ZH_FALLBACKS, key, defaultValue)
     ),
-    supportedLngs: ['en', 'zh-CN', 'zh-TW', 'in', 'vi'],
-    lng: initialLanguagePreference === 'system' ? detectSystemLanguage() : initialLanguagePreference,
+    supportedLngs: SCRIPTING_WEB_ONLY ? ['zh-CN'] : ['en', 'zh-CN', 'zh-TW', 'in', 'vi'],
+    lng: SCRIPTING_WEB_ONLY
+      ? 'zh-CN'
+      : (initialLanguagePreference === 'system' ? detectSystemLanguage() : initialLanguagePreference),
     interpolation: {
       escapeValue: false
     }
@@ -182,6 +191,10 @@ pushLocaleToMainProcess(i18n.resolvedLanguage ?? i18n.language);
 export const applyAppLanguagePreference = async (
   preference: AppLanguagePreference
 ): Promise<Exclude<AppLanguagePreference, 'system'>> => {
+  if (SCRIPTING_WEB_ONLY) {
+    return 'zh-CN';
+  }
+
   if (typeof window !== 'undefined') {
     localStorage.setItem(APP_LANGUAGE_STORAGE_KEY, preference);
   }

@@ -2,6 +2,8 @@ import { ArrowDownUp, CalendarClock, FolderSync, ImagePlus, ListOrdered, ListPlu
 import { createGridSurfaceCommand } from '../commandFactories';
 import type { CommandPaletteCommand } from '../types';
 
+const SCRIPTING_WEB_ONLY = typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__;
+
 // src/components/command-palette/commands/gridCommands.ts
 // The track grid's own controls, reachable from the keyboard.
 //
@@ -162,15 +164,17 @@ export const gridCommands: CommandPaletteCommand[] = [
         'toggle-subscribe',
         Star,
     ),
-    // 速记簿（core 的 collect-scope）：网格与 Bravais 的集合页都发布它，范围与「播放全部 / 入队」相同。
-    createGridSurfaceCommand(
-        'grid-collect-filtered',
-        'Add these songs to the scratchpad',
-        'Put this collection (only the filtered songs while filtering) in the scratchpad without touching the queue',
-        ['scratchpad', 'later', 'collect', 'save for later', '速记簿', '稍后再听', '暂存', '收集'],
-        'collect-filtered',
-        NotebookPen,
-    ),
+    // 速记簿（core 的 collect-scope）：网格与 Bravais 的集合页都发布它，范围与「播放全部 / 入队」相同。Scripting Web 不提供速记簿。
+    ...(SCRIPTING_WEB_ONLY ? [] : [
+        createGridSurfaceCommand(
+            'grid-collect-filtered',
+            'Add these songs to the scratchpad',
+            'Put this collection (only the filtered songs while filtering) in the scratchpad without touching the queue',
+            ['scratchpad', 'later', 'collect', 'save for later', '速记簿', '稍后再听', '暂存', '收集'],
+            'collect-filtered',
+            NotebookPen,
+        ),
+    ]),
     // 随机播放（core 的 shuffle-scope）：与网格信息面板、Bravais 缝里「播放全部」右边那一格同一个动作。
     createGridSurfaceCommand(
         'grid-shuffle-play-filtered',

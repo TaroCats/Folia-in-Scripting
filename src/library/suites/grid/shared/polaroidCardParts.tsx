@@ -236,7 +236,7 @@ export const PolaroidCardQuickActions: React.FC<{
 }> = ({ onCollect, onSaveToPlaylist, isFocused, t }) => {
     if (!onCollect && !onSaveToPlaylist) return null;
     const buttons = [
-        ...(onCollect ? [{ id: 'collect', label: t('scratchpad.collect'), icon: NotebookPen, run: onCollect }] : []),
+        ...(onCollect && !(typeof __SCRIPTING_WEB_ONLY__ !== 'undefined' && __SCRIPTING_WEB_ONLY__) ? [{ id: 'collect', label: t('scratchpad.collect'), icon: NotebookPen, run: onCollect }] : []),
         ...(onSaveToPlaylist ? [{ id: 'save-to-playlist', label: t('playlist.saveToPlaylist'), icon: Star, run: onSaveToPlaylist }] : []),
     ];
     return (

@@ -54,7 +54,7 @@ export const getTrackSourceLabel = (track: SongResult, t: TFunction): string => 
     const source = getPlaybackSourceRef(track);
     if (source.kind === 'online') return omni.getProviderLabel(source.providerId);
     if (source.kind === 'navidrome') return t('navidrome.title');
-    return t('scratchpad.sourceLocal');
+    return t('localMusic.folder');
 };
 
 /**
@@ -67,7 +67,7 @@ export const getTrackSwappedFromLabel = (track: SongResult, t: TFunction): strin
     const [kind, sourceId] = originalKey.split(':');
     const source = kind === 'online' && sourceId
         ? omni.getProviderLabel(sourceId)
-        : kind === 'navidrome' ? t('navidrome.title') : kind === 'local' ? t('scratchpad.sourceLocal') : '';
+        : kind === 'navidrome' ? t('navidrome.title') : kind === 'local' ? t('localMusic.folder') : '';
     return source ? t('foliaTransfer.swappedFrom', { source }) : t('foliaTransfer.swappedFromUnknown');
 };
 
