@@ -88,7 +88,7 @@ export async function appCacheUsage(): Promise<CacheUsage> {
     return (await get('usage', {})) as CacheUsage;
 }
 
-export async function appCacheClear(category: CacheCategory): Promise<void> {
+export async function appCacheClear(category: CacheCategory | 'source'): Promise<void> {
     await post('clear', { category });
 }
 

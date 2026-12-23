@@ -10,7 +10,7 @@
 // migrated cache behaviour identical to the old web feature: one store, one set of clear rules.
 
 import { clearCacheByCategory, clearAllData, getCacheUsageByCategory } from './db';
-import { appCacheKeys, appCachePut, appCacheSetLimit, isAppCacheRoute } from './appCacheBridge';
+import { appCacheClear, appCacheKeys, appCachePut, appCacheSetLimit, isAppCacheRoute } from './appCacheBridge';
 import { appDatabase } from './appDatabase';
 import { useAudioSettingsStore } from '../stores/useAudioSettingsStore';
 import { forgetSettledDrumHits } from './analysis/drumHits';
@@ -40,6 +40,7 @@ function answer(op: string, ok: boolean, usage: Record<string, number> | null, e
 }
 
 const CACHE_CATEGORIES = new Set([
+  'source',
   'playlist',
   'lyrics',
   'cover',
@@ -60,6 +61,12 @@ async function run(op: string, payload: Record<string, unknown>): Promise<void> 
       const category = String(payload.category ?? '');
       if (!CACHE_CATEGORIES.has(category)) {
         answer(op, false, null, 'unknown category');
+        return;
+      }
+      if (category === 'source') {
+        // App-owned bucket: provider snapshots, playlists and playlist track/detail caches.
+        await appCacheClear('source');
+        answer(op, true, await getCacheUsageByCategory());
         return;
       }
       // Same in-memory resets the web settings sheet performed, or a later write would restore

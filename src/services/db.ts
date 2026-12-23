@@ -30,6 +30,7 @@ import {
 import { clearSessionValues, putSessionValue, readSession } from './repositories/sessionRepository';
 import { readThemeRegistryEntries, writeThemeRegistryEntries } from './repositories/themeRegistryRepository';
 import { clearCoverAssets, getCoverAssetUsage } from './binaryAssetStore';
+import { isAppCacheRoute } from './appCacheBridge';
 import { clearLocalCoverBinaries } from './localCoverBinaryStore';
 import { resetFoliaPlaylistStorage } from './foliaPlaylist/foliaPlaylistStorage';
 import {
@@ -163,6 +164,9 @@ export const getCacheUsageByCategory = async (): Promise<{
 }> => {
   try {
     const usage = await getBrowserCacheUsageByCategory();
+    // On the app route the native store is the single source of truth and already includes
+    // cover_asset_* / cover_app_* entries; adding getCoverAssetUsage() would double-count them.
+    if (isAppCacheRoute()) return usage;
     if (hasElectronAudioCacheStatsBridge()) {
       const stats = await window.electron!.getAudioCacheStats();
       usage.media += stats.size;

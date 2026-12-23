@@ -168,6 +168,23 @@ describe('navidromeService P0 endpoints', () => {
         expect(new URL(refreshedCoverUrl).searchParams.get('s')).not.toBe(new URL(firstCoverUrl).searchParams.get('s'));
     });
 
+    it('keeps app mirror cover URLs stable and free of rotating auth params', () => {
+        stubIncrementingCrypto();
+        vi.stubGlobal('location', { origin: 'http://127.0.0.1:8899' });
+        const mirrorConfig = { ...config, serverUrl: 'http://127.0.0.1:8899/api/mirror' };
+
+        const first = navidromeApi.getCoverArtUrl(mirrorConfig, 'al-1', 512);
+        const second = navidromeApi.getCoverArtUrl(mirrorConfig, 'al-1', 512);
+
+        expect(second).toBe(first);
+        const url = new URL(first);
+        expect(url.pathname).toBe('/api/mirror/rest/getCoverArt');
+        expect(url.searchParams.get('id')).toBe('al-1');
+        expect(url.searchParams.get('size')).toBe('512');
+        expect(url.searchParams.get('t')).toBeNull();
+        expect(url.searchParams.get('s')).toBeNull();
+    });
+
     it('builds a server profile even when extension discovery fails', async () => {
         const fetchMock = vi.fn(async (rawUrl: string) => {
             const url = new URL(rawUrl);

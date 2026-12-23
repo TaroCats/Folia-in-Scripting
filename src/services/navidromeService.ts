@@ -139,6 +139,22 @@ const buildStableUrlAuthParams = (config: NavidromeConfig, scope: string): URLSe
     return buildAuthParamsWithSalt(config, salt);
 };
 
+// The native app route points every Navidrome request at its own same-origin mirror, which
+// ignores the page's placeholder auth and re-signs with the app's real credentials. Keeping
+// random auth params in those URLs would make every page load look like a new image URL to the
+// browser and the cover cache, so mirror URLs stay bare and stable.
+const isAppMirrorServerUrl = (serverUrl: string): boolean => {
+    try {
+        const url = new URL(serverUrl);
+        const pageOrigin = typeof location !== "undefined" ? location.origin : "";
+        return pageOrigin !== ""
+            && url.origin === pageOrigin
+            && url.pathname.replace(/\/+$/, "") === "/api/mirror";
+    } catch {
+        return false;
+    }
+};
+
 // Generic API fetch function
 const fetchSubsonic = async <T>(
     config: NavidromeConfig,
@@ -530,11 +546,13 @@ export const navidromeApi = {
     // Get cover art URL
     getCoverArtUrl: (config: NavidromeConfig, coverArtId: string, size?: number): string => {
         const url = new URL(`${config.serverUrl}/rest/getCoverArt`);
-        const authParams = buildStableUrlAuthParams(config, `cover:${coverArtId}:${size || ''}`);
+        if (!isAppMirrorServerUrl(config.serverUrl)) {
+            const authParams = buildStableUrlAuthParams(config, `cover:${coverArtId}:${size || ''}`);
 
-        authParams.forEach((value, key) => {
-            url.searchParams.set(key, value);
-        });
+            authParams.forEach((value, key) => {
+                url.searchParams.set(key, value);
+            });
+        }
 
         url.searchParams.set('id', coverArtId);
         if (size) {

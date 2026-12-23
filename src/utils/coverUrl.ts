@@ -10,6 +10,98 @@ const GOOGLE_COVER_HOST_PATTERN = /\.(?:googleusercontent|ggpht)\.com$/i;
 const GOOGLE_COVER_SIZE_PATTERN = /=w(\d+)-h(\d+)((?:-[^=/]*)?)$/;
 export const LOCAL_COVER_THUMBNAIL_SIZES = [512, 1024] as const;
 
+const isNativeAppCoverRoute = (): boolean =>
+    typeof window !== 'undefined'
+    && (window as unknown as { __foliaNativeMode?: boolean }).__foliaNativeMode === true;
+
+/**
+ * On the Scripting app route every remote cover is prefetched through the app's local
+ * server, which stores the bytes in the app-owned cache under a cover_ key. The URL the
+ * page paints stays the original CDN URL: display never depends on the cache route.
+ *
+ * Warming is deliberately gentle: one request per artwork identity (not per size), a
+ * two-at-a-time queue with a short pause, and a 202 response instead of a redirect so
+ * the browser never downloads the picture a second time.
+ */
+const warmedCoverRequests = new Set<string>();
+const warmCoverQueue: string[] = [];
+let warmActiveCount = 0;
+let warmPumpTimer: ReturnType<typeof setTimeout> | null = null;
+const WARM_COVER_CONCURRENCY = 2;
+const WARM_COVER_QUEUE_LIMIT = 240;
+
+const scheduleWarmCoverPump = (): void => {
+    if (warmCoverQueue.length === 0 || warmPumpTimer != null || warmActiveCount >= WARM_COVER_CONCURRENCY) return;
+    warmPumpTimer = setTimeout(pumpWarmCoverQueue, 80);
+};
+
+const pumpWarmCoverQueue = (): void => {
+    warmPumpTimer = null;
+    while (warmActiveCount < WARM_COVER_CONCURRENCY && warmCoverQueue.length > 0) {
+        const requestUrl = warmCoverQueue.shift();
+        if (!requestUrl) break;
+        warmActiveCount += 1;
+        void fetch(requestUrl)
+            .then((response) => {
+                void response.body?.cancel().catch(() => undefined);
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                warmActiveCount -= 1;
+                scheduleWarmCoverPump();
+            });
+    }
+};
+
+const warmCoverKey = (resolvedUrl: string): string => {
+    try {
+        const url = new URL(resolvedUrl);
+        if (url.pathname.includes('getCoverArt')) {
+            const id = url.searchParams.get('id') ?? '';
+            const rawSize = url.searchParams.get('size') ?? '';
+            const numericSize = Number(rawSize);
+            const sizeKey = Number.isFinite(numericSize) && numericSize > 0
+                ? String(Math.round(numericSize))
+                : (rawSize || 'orig');
+            const host = url.hostname;
+            const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+            const scope = isLoopback && url.pathname.startsWith('/api/mirror/')
+                ? `mirror:${url.pathname}`
+                : `${url.origin}${url.pathname}`;
+            return `${scope}?id=${encodeURIComponent(id)}&size=${encodeURIComponent(sizeKey)}`;
+        }
+        const identity = getCoverIdentity(resolvedUrl);
+        const stripped = resolvedUrl.split(/[?#]/)[0];
+        return identity && identity !== stripped ? identity : resolvedUrl;
+    } catch {
+        return resolvedUrl;
+    }
+};
+
+const warmCoverForApp = (resolvedUrl: string, size?: number): void => {
+    if (!isNativeAppCoverRoute()) return;
+    if (!/^https?:\/\//i.test(resolvedUrl)) return;
+    try {
+        const url = new URL(resolvedUrl);
+        if (url.pathname === '/api/cover') return;
+        const host = url.hostname;
+        const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+        // Local mirror covers are cached by the mirror handler itself when they are displayed;
+        // warming them here would fetch the same artwork a second time.
+        if (isLoopback) return;
+        const key = warmCoverKey(resolvedUrl);
+        if (warmedCoverRequests.has(key)) return;
+        if (warmedCoverRequests.size >= 1500 || warmCoverQueue.length >= WARM_COVER_QUEUE_LIMIT) return;
+        warmedCoverRequests.add(key);
+        const query = new URLSearchParams({ url: resolvedUrl, warm: '1', key });
+        if (size != null) query.set('size', String(size));
+        warmCoverQueue.push(`/api/cover?${query.toString()}`);
+        scheduleWarmCoverPump();
+    } catch {
+        // A malformed cover URL simply stays a plain display URL.
+    }
+};
+
 export const resolveLocalCoverThumbnailSize = (size: number): number => {
     const normalizedSize = Math.max(1, Math.round(size));
     return LOCAL_COVER_THUMBNAIL_SIZES.find(candidate => candidate >= normalizedSize)
@@ -141,8 +233,11 @@ export const getOriginalCoverUrl = (url: string | null | undefined): string => {
     if (!trimmedUrl) return '';
 
     try {
-        return firstRuleAnswer(new URL(trimmedUrl), (rule, url) => rule.original(url)) ?? trimmedUrl;
+        const original = firstRuleAnswer(new URL(trimmedUrl), (rule, url) => rule.original(url)) ?? trimmedUrl;
+        warmCoverForApp(original);
+        return original;
     } catch {
+        warmCoverForApp(trimmedUrl);
         return trimmedUrl;
     }
 };
@@ -177,6 +272,10 @@ export const getSizedCoverUrl = (url: string | null | undefined, size: number): 
     if (!trimmedUrl) return '';
 
     const normalizedSize = Math.max(1, Math.round(size));
+    const proxied = (resolved: string): string => {
+        warmCoverForApp(resolved, normalizedSize);
+        return resolved;
+    };
 
     try {
         const urlObj = new URL(trimmedUrl);
@@ -189,14 +288,14 @@ export const getSizedCoverUrl = (url: string | null | undefined, size: number): 
         }
 
         const sized = firstRuleAnswer(urlObj, (rule, url) => rule.sized(url, normalizedSize));
-        if (sized) return sized;
+        if (sized) return proxied(sized);
 
         if (urlObj.pathname.includes('getCoverArt')) {
             urlObj.searchParams.set('size', String(normalizedSize));
-            return urlObj.toString();
+            return proxied(urlObj.toString());
         }
 
-        return trimmedUrl;
+        return proxied(trimmedUrl);
     } catch {
         if (trimmedUrl.startsWith('/__folia_cover/')) {
             const localUrl = new URL(trimmedUrl, 'https://folia.local');
@@ -206,10 +305,10 @@ export const getSizedCoverUrl = (url: string | null | undefined, size: number): 
 
         for (const rule of coverUrlRules) {
             const sized = rule.sizedText?.(trimmedUrl, normalizedSize);
-            if (sized) return sized;
+            if (sized) return proxied(sized);
         }
 
-        return trimmedUrl;
+        return proxied(trimmedUrl);
     }
 };
 
