@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, useMotionValueEvent, useDragControls, useMotionValue } from 'framer-motion';
 import { RotateCcw } from 'lucide-react';
@@ -7,6 +7,7 @@ import { SettingsKitThemeContext } from '../../modal/settings/kit/kitTheme';
 import { useElementWidth } from '../../../hooks/useElementWidth';
 import { DEFAULT_MONET_TUNING } from '../../../types';
 import { colorWithAlpha } from '../../../utils/colorMix';
+import { getSizedCoverUrl } from '../../../utils/coverUrl';
 import { type VisualizerSharedProps } from '../definition';
 import { useVisualizerRuntime } from '../runtime';
 import { useLyricRenderQuality } from '../renderQuality/useLyricRenderQuality';
@@ -223,9 +224,28 @@ const VisualizerMonet: React.FC<VisualizerMonetProps> = (props) => {
     const portraitCoverUrl = songHandoff
         ? songHandoff.coverUrl ?? (handoffCrossed ? null : coverUrl)
         : coverUrl;
-    const portraitUrl = monetTuning.portraitSource === 'custom'
-        ? monetPortraitImage?.url ?? portraitCoverUrl
-        : portraitCoverUrl ?? monetPortraitImage?.url;
+    const customPortraitUrl = monetTuning.portraitSource === 'custom' ? monetPortraitImage?.url ?? null : null;
+    // The poster shows the picture at up to ~500 CSS px (DPR 2), so it asks for the 1024 step instead
+    // of an original that can run to 3000px - a bitmap the decoder refuses to pre-decode is what used
+    // to leave the frame empty - and in native mode the request warms the app's cover cache too.
+    const customPortraitSrc = customPortraitUrl ? getSizedCoverUrl(customPortraitUrl, 1024) : null;
+    const songPortraitSrc = portraitCoverUrl ? getSizedCoverUrl(portraitCoverUrl, 1024) : null;
+    const storedPortraitSrc = monetPortraitImage?.url ? getSizedCoverUrl(monetPortraitImage.url, 1024) : null;
+    // A custom portrait whose stored asset is gone falls back to the song's own cover rather than
+    // leaving the poster empty; a new asset is tried on its own, since the failed one is remembered
+    // by URL. Only a failure of the custom picture is acted on: a song cover that fails keeps the
+    // frame as it is instead of flipping between two pictures that both fail.
+    const [failedCustomPortrait, setFailedCustomPortrait] = useState<string | null>(null);
+    const customPortraitSrcRef = useRef<string | null>(customPortraitSrc);
+    useEffect(() => {
+        customPortraitSrcRef.current = customPortraitSrc;
+    }, [customPortraitSrc]);
+    const handlePortraitError = useCallback((failed: string) => {
+        if (customPortraitSrcRef.current === failed) setFailedCustomPortrait(failed);
+    }, []);
+    const portraitSrc = customPortraitSrc !== null && failedCustomPortrait !== customPortraitSrc
+        ? customPortraitSrc
+        : songPortraitSrc ?? storedPortraitSrc;
 
     return (
         <VisualizerShell
@@ -582,7 +602,11 @@ const VisualizerMonet: React.FC<VisualizerMonetProps> = (props) => {
                                                     backgroundColor: colorWithAlpha(theme.primaryColor, 0.08),
                                                 }}
                                             >
-                                                <MonetPortraitImage src={portraitUrl} progress={songHandoff?.progress} />
+                                                <MonetPortraitImage
+                                                    src={portraitSrc}
+                                                    progress={songHandoff?.progress}
+                                                    onError={handlePortraitError}
+                                                />
                                             </div>
                                         ) : (
                                             <div
@@ -599,7 +623,11 @@ const VisualizerMonet: React.FC<VisualizerMonetProps> = (props) => {
                                                         backgroundColor: colorWithAlpha(theme.primaryColor, 0.08),
                                                     }}
                                                 >
-                                                    <MonetPortraitImage src={portraitUrl} progress={songHandoff?.progress} />
+                                                    <MonetPortraitImage
+                                                        src={portraitSrc}
+                                                        progress={songHandoff?.progress}
+                                                        onError={handlePortraitError}
+                                                    />
                                                 </div>
                                             </div>
                                         )}

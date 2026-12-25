@@ -21,6 +21,8 @@ type MonetPortraitImageProps = {
      * as the blend, instead of over `fadeMs`. Once it is gone the rest of that fade takes `fadeMs`.
      */
     progress?: MotionValue<number>;
+    /** Called with the URL that could not be loaded at all, so the caller can fall back to another picture. */
+    onError?: (src: string) => void;
 };
 
 type MonetPortraitLayerImageProps = {
@@ -71,14 +73,16 @@ const MonetPortraitLayerImage: React.FC<MonetPortraitLayerImageProps> = ({ src, 
  * and a URL that never decodes at all (a revoked blob, the failure this component was originally
  * written for) leaves the previous cover up rather than punching a hole.
  */
-const MonetPortraitImage: React.FC<MonetPortraitImageProps> = ({ src, fadeMs = MONET_PORTRAIT_FADE_MS, progress }) => {
+const MonetPortraitImage: React.FC<MonetPortraitImageProps> = ({ src, fadeMs = MONET_PORTRAIT_FADE_MS, progress, onError }) => {
     const [layers, setLayers] = useState<MonetPortraitLayer[]>([]);
     const layerKeyRef = useRef(0);
     const progressRef = useRef(progress);
+    const onErrorRef = useRef(onError);
     // The cover asked for, as the hand-off's end reads it: before the effects of the same commit.
     const srcRef = useRef(src);
     useLayoutEffect(() => {
         srcRef.current = src;
+        onErrorRef.current = onError;
     });
     useEffect(() => {
         progressRef.current = progress;
@@ -104,17 +108,37 @@ const MonetPortraitImage: React.FC<MonetPortraitImageProps> = ({ src, fadeMs = M
 
         // Decoded on a detached element so the frame keeps showing the old cover until this one can
         // be painted whole. The rendered <img> below then hits the same decoded entry.
+        //
+        // What the loader actually fetched decides, not the decoder. WebKit refuses to pre-decode a
+        // detached element, a bitmap too large for the decode cache or a frame it may not read back,
+        // while the very same bytes still paint through the <img> below - so a decode() rejection
+        // used to leave the poster without a cover that was sitting in memory all along. A load
+        // error is the one case that means there is no picture to show.
         const loader = new Image();
         loader.decoding = 'async';
+        let stacked = false;
+        const stackOnce = () => {
+            if (stacked) return;
+            stacked = true;
+            stack();
+        };
+        loader.onload = () => {
+            if (typeof loader.decode !== 'function') {
+                stackOnce();
+                return;
+            }
+            loader.decode().then(stackOnce, () => {
+                // Decoded nowhere, loaded all the same: the rendered <img> decodes it on its own.
+                if (loader.naturalWidth > 0) stackOnce();
+            });
+        };
+        // A cover that never arrives (a revoked blob, a 404, a host the page may not reach): the
+        // stack is left as it is, which keeps the cover already on screen rather than fading to an
+        // empty frame, and the caller is told so it can offer another picture.
+        loader.onerror = () => {
+            onErrorRef.current?.(src);
+        };
         loader.src = src;
-        if (typeof loader.decode === 'function') {
-            // A rejection is a cover that cannot be shown - a dead blob URL, a 404, a truncated
-            // body. Swallowed on purpose: the stack is left as it is, which keeps the cover that is
-            // already on screen rather than fading to an empty frame.
-            loader.decode().then(stack, () => {});
-        } else {
-            loader.onload = stack;
-        }
 
         return () => {
             cancelled = true;

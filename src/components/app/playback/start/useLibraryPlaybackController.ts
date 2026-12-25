@@ -584,6 +584,31 @@ export function useLibraryPlaybackController({
         return resolved.lyrics;
     }, [currentSong, lyrics, resolveLocalSongRecord, resolveOnlineSongLyricsState]);
 
+    /**
+     * Read the current library song's lyrics again after the app rewrote them behind the page.
+     *
+     * The native lyric-match sheet applies its candidate on the app side (it rewrites the track's
+     * lyric and the app cache entry the mirror serves), so the carrier's hydrated payload — and any
+     * online match it carries — is stale; without dropping it the preview would hand the old text
+     * back forever.
+     */
+    const reloadCurrentSongLyrics = useCallback(async (): Promise<LyricData | null> => {
+        const songs = [currentSong, usePlaybackStore.getState().currentSong];
+        for (const song of songs) {
+            if (!song || !isNavidromePlaybackSong(song)) continue;
+            const carrier = resolveNavidromePlaybackCarrier(song);
+            if (!carrier) continue;
+            const stale = carrier as NavidromeSong & { lyricsSource?: string; matchedLyrics?: LyricData };
+            stale.cachedPlainLyrics = undefined;
+            stale.cachedStructuredLyrics = undefined;
+            stale.matchedLyrics = undefined;
+            stale.lyricsSource = undefined;
+        }
+        const next = await loadCurrentSongLyricPreview();
+        setLyrics(next);
+        return next;
+    }, [currentSong, loadCurrentSongLyricPreview, setLyrics]);
+
     const handleLocalQueueAdd = useCallback(async (localSong: LocalSong) => {
         const preparedLocalSong = await ensureLocalSongCoverAsset(localSong);
         const { unifiedSong } = await resolveLocalMetadataUI(preparedLocalSong, null);
@@ -1789,6 +1814,7 @@ export function useLibraryPlaybackController({
         createNavidromePlaylistWithSongs,
         resolveLocalMetadataUI,
         loadCurrentSongLyricPreview,
+        reloadCurrentSongLyrics,
         handleLocalQueueAdd,
         onPlayLocalSong,
         onPlayNavidromeSong,

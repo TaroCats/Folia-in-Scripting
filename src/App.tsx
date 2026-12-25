@@ -934,6 +934,7 @@ export default function App() {
         addPickedSongsToNavidromePlaylist,
         createNavidromePlaylistWithSongs,
         loadCurrentSongLyricPreview,
+        reloadCurrentSongLyrics,
         handleLocalQueueAdd,
         onPlayLocalSong,
         onPlayNavidromeSong,
@@ -963,6 +964,17 @@ export default function App() {
         pendingResumeTimeRef,
         lastAudioRecoverySourceRef,
     });
+
+    // The native lyric-match sheet applies its candidate on the app side and then calls
+    // window.__foliaRefreshLyrics(): the page drops the stale hydrated payload and reads the
+    // track's lyrics again through the mirror, which now serves the applied lyric from the app cache.
+    useEffect(() => {
+        const bridgeWindow = window as any;
+        bridgeWindow.__foliaRefreshLyrics = () => {
+            void reloadCurrentSongLyrics();
+        };
+        return () => { delete bridgeWindow.__foliaRefreshLyrics; };
+    }, [reloadCurrentSongLyrics]);
 
     useSessionRestoreController({
         blobUrlRef,
