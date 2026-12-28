@@ -262,6 +262,13 @@ const BravaisHomeDirectory: React.FC<BravaisHomeDirectoryProps> = ({
         const entry = latest.current.displayItems.find(candidate => candidate.itemKey === key);
         if (entry) latest.current.onOpen(entry.card);
     }, []);
+    // The wall's play button and double-click on a track tile call `onPlayItem`, not `onOpenItem`.
+    // Home layers never set it, so pressing ▶ on a song tile was a dead button: hand the card to
+    // the source's onOpen, which delegates playSongId to the app-owned queue (Web stays UI only).
+    const onPlayItem = useCallback((key: string) => {
+        const entry = latest.current.displayItems.find(candidate => candidate.itemKey === key);
+        if (entry && entry.card.playSongId) latest.current.onOpen(entry.card);
+    }, []);
     const onToggleHidden = useCallback((key: string) => {
         const entry = latest.current.displayItems.find(candidate => candidate.itemKey === key);
         if (entry) latest.current.toggleHidden(entry);
@@ -376,11 +383,12 @@ const BravaisHomeDirectory: React.FC<BravaisHomeDirectoryProps> = ({
         nowPlayingKey: null,
         queuedKeys: NO_KEYS,
         onOpenItem,
+        onPlayItem,
         onFocusEntry: setFocusedKey,
         wall,
         entries: entriesModel,
         home,
-    }), [entriesModel, home, isInteractive, layerKey, mode, onOpenItem, seam, wall, wallItems]);
+    }), [entriesModel, home, isInteractive, layerKey, mode, onOpenItem, onPlayItem, seam, wall, wallItems]);
     useBravaisLayerRegistration('home', layer);
     return null;
 };

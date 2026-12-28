@@ -837,6 +837,8 @@ export const Grid3D: React.FC<Grid3DProps> = (props) => {
                             focusedIndex={localMusicState.focusedPlaylistIndex}
                             setFocusedIndex={(index) => setLocalMusicState(prev => ({ ...prev, focusedPlaylistIndex: index }))}
                             homeActions={homeActions}
+                            onPlaySong={(song, queue) => onPlaySong(song, queue, false)}
+                            localLibraryCatalog={localLibraryCatalog}
                             directoryKey={directoryKey}
                             theme={theme}
                             isDaylight={isDaylight}

@@ -24,7 +24,7 @@ import { currentTime } from '../../../../stores/motionSignals';
 import { getPlaybackSongKey } from '../../../../utils/appPlaybackGuards';
 import { getSongAlbumLabel, getSongArtistLabel } from '../../../../services/onlineMusic/songMetadata';
 import {
-    isAppQueueOwned,
+    isAppQueueCurrentLoaded,
     isScriptingNativeMode,
     isScriptingRoute,
     loadScriptingTrack,
@@ -284,7 +284,7 @@ export function usePlaybackAudioBridge({
             // App owns the queue and already loaded this exact song through playAt(). Loading it
             // again from the page sends a second command with a different id namespace, which
             // makes native meta/title disagree with the queue row the UI renders.
-            if (isAppQueueOwned()) return;
+            if (isAppQueueCurrentLoaded()) return;
             usePlaybackStore.getState().setPlaybackRoute('scripting');
             // Carry the real playback intent into the native engine. A boot-time session restore
             // leaves shouldAutoPlayRef false (autoPlayOnLaunch off): the track is preloaded but

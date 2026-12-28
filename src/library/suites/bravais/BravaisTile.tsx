@@ -81,8 +81,6 @@ type BravaisTileProps = {
     /** 在聚焦卡所在的块里：位置与尺寸带过渡。 */
     expanded: boolean;
     keyboardFocused: boolean;
-    /** 只有展开的那张才需要：「✓ 已在队列」。 */
-    queued: boolean;
     /** B7：列表面板里悬停的那一项（墙上它的所有可见副本高亮，is-linked）。 */
     linked?: boolean;
     pixelScale: number;
@@ -138,7 +136,6 @@ function BravaisTile({
     nowPlayingKey,
     expanded,
     keyboardFocused,
-    queued,
     linked = false,
     pixelScale,
     reducedMotion,
@@ -425,7 +422,6 @@ function BravaisTile({
                             <BravaisFocusCardBody
                                 slotKey={slotKey}
                                 item={display}
-                                queued={queued}
                                 current={isCurrent}
                                 titleWidth={rect.width}
                                 actions={handlers}

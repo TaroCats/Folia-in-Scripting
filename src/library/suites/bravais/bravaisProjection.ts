@@ -13,6 +13,7 @@ export const homeCardItemKey = (card: Pick<LibraryHomeCard, 'id' | 'type'>) => `
 /** 卡片类型 → 磁贴种类。电台与每日推荐是 feed；未知类型当歌单（首页的在线集合大多是歌单）。 */
 export const homeCardKind = (type: string | undefined): BravaisItemKind => {
     switch (type) {
+        case 'track': return 'track';
         case 'album': return 'album';
         case 'artist': return 'artist';
         case 'folder': return 'folder';
@@ -49,7 +50,7 @@ export const projectHomeCardItem = (
         title: card.name,
         subtitle: [count, card.description].filter(Boolean).join(' · '),
         coverUrl: card.coverUrl,
-        badge: formatCollectionBadge(labels.kindLabel(kind), collectionCount),
+        badge: card.badgeText ?? formatCollectionBadge(labels.kindLabel(kind), collectionCount),
     };
     if (collectionCount !== undefined) item.trackCountLabel = labels.trackCount(collectionCount);
     return item;

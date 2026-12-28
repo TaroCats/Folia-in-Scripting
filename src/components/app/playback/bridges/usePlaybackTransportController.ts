@@ -15,7 +15,7 @@ import { onlineFailureToast } from '../source/onlineFailureToast';
 import { hifiTransport, isHifiRoute } from '../../../../services/hifi/hifiPlayback';
 import { resumeHifiPlayback } from '../../../hifi/hifiRouteTransport';
 import { isExternalRoute, pauseExternalPlayback, resumeExternalPlayback } from '../../../../services/onlineMusic/externalPlayback';
-import { isScriptingRoute, scriptingTransport } from '../../../../services/scriptingNativePlayer';
+import { isScriptingNativeMode, scriptingTransport } from '../../../../services/scriptingNativePlayer';
 
 // src/components/app/playback/bridges/usePlaybackTransportController.ts
 
@@ -105,7 +105,7 @@ export function usePlaybackTransportController({
         // Scripting's native AVPlayer sounds this song. No deck, fade or analyser is involved.
         // The button follows the state the app pushes back (event: 'state'); never set it here,
         // or a stale optimistic value races the app's real one and the toggle looks flaky.
-        if (isScriptingRoute()) {
+        if (isScriptingNativeMode()) {
             if (!scriptingTransport('play')) {
                 console.warn('[Playback] scripting play command was not delivered');
                 setStatusMsg({ type: 'error', text: t('status.playbackError') });
@@ -254,7 +254,7 @@ export function usePlaybackTransportController({
 
         // The native engine pauses at once and has no Web Audio fade graph of ours. Let the app's
         // state push settle the button; an optimistic PAUSED here races the app's real snapshot.
-        if (isScriptingRoute()) {
+        if (isScriptingNativeMode()) {
             if (!scriptingTransport('pause')) {
                 console.warn('[Playback] scripting pause command was not delivered');
                 setStatusMsg({ type: 'error', text: t('status.playbackError') });

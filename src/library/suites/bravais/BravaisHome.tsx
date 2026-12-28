@@ -97,7 +97,14 @@ const BravaisHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
             className="pointer-events-none absolute inset-0"
         >
             {tab === 'folia' ? (
-                <BravaisHomeFolia {...common} meta={tabLabel('folia')} playlists={props.localPlaylists} localSongs={props.localSongs} />
+                <BravaisHomeFolia
+                    {...common}
+                    meta={tabLabel('folia')}
+                    playlists={props.localPlaylists}
+                    localSongs={props.localSongs}
+                    onPlaySong={props.onPlaySong}
+                    localLibraryCatalog={props.localLibraryCatalog}
+                />
             ) : isOnlineHomeTab(tab) && chrome.noSources ? (
                 <BravaisHomeNoSources chrome={chrome} isInteractive={isInteractive} meta={groups.find(group => group.key === 'online')?.label ?? ''} layerKey={`home:${tab}`} />
             ) : tab === 'explore' ? (
@@ -112,7 +119,7 @@ const BravaisHome: React.FC<LibraryHomeSurfaceProps> = (props) => {
                     onOpenGridView={onOpenGridView}
                 />
             ) : isOnlineHomeTab(tab) ? (
-                <BravaisHomeOnline {...common} tab={tab} online={online} list={onlineList} account={account} />
+                <BravaisHomeOnline {...common} tab={tab} online={online} list={onlineList} account={account} onPlaySong={props.onPlaySong} />
             ) : tab === 'local' ? (
                 <BravaisHomeLocal
                     {...common}

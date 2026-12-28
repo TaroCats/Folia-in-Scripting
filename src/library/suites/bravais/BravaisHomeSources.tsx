@@ -4,7 +4,7 @@ import { FolderPlus, RefreshCw, type LucideIcon } from 'lucide-react';
 import type { LocalLibraryGroup, LocalSong } from '../../../types';
 import type { LibraryCollectionDescriptor } from '../../core/collection/collection.contract';
 import type { LibraryDirectoryBatchController, LibraryHiddenScope } from '../../core/directory/directory.contract';
-import type { LibraryLocalCatalogSnapshot } from '../../core/home/home.contract';
+import type { LibraryHomeData, LibraryLocalCatalogSnapshot } from '../../core/home/home.contract';
 import type {
     LibraryHomeActionsController,
     LibraryHomeCard,
@@ -25,6 +25,7 @@ import { useLibraryHomeNavidrome } from '../../core/home/navidrome/useLibraryHom
 import { useLibraryHomeActions } from '../../core/home/useLibraryHomeActions';
 import { scriptingQueuePlayById } from '../../../services/scriptingNativePlayer';
 import { useLibraryHomeListRegistration } from '../../core/home/useLibraryHomeSurfaceRegistration';
+import { loadPlayableOnlinePlaylistTracks } from '../../../components/app/home/gridViewCollectionAdapters';
 import type { BravaisHomeTool } from './bravaisHomeModels';
 import type { BravaisSeamMenuItem } from './bravaisSeamModels';
 import type { BravaisHomeChrome } from './useBravaisHomeChrome';
@@ -32,6 +33,7 @@ import BravaisHomeDirectory from './BravaisHomeDirectory';
 import { availableLocalTabLabel, localWallHint, onlineWallHint } from './bravaisEmptyWallHint';
 import { useBravaisHomeAccount } from './useBravaisHomeAccount';
 import { quickPriority } from './bravaisSeamQuickCells';
+import { formatEntryBadge } from './bravaisProjection';
 
 // src/library/suites/bravais/BravaisHomeSources.tsx
 // bravais 首页三个来源的墙（设计稿 §10.5）：在线（账户歌单 / 电台 / 收藏专辑）、本地（文件夹 / 专辑 / 歌手
@@ -70,9 +72,15 @@ export const BravaisHomeOnline: React.FC<BravaisHomeSourceCommonProps & {
     list: LibraryHomeOnlineList;
     /** B10：账户 controller（窄缝里的平台切换与登出）。 */
     account: LibraryAccountController;
-}> = ({ tab, online, list, account: accountController, homeActions, onOpenGridView, ...common }) => {
+    onPlaySong: LibraryHomeData['onPlaySong'];
+}> = ({ tab, online, list, account: accountController, homeActions, onOpenGridView, onPlaySong, ...common }) => {
     const { t } = useTranslation();
     const showList = online.accountView === 'authenticated';
+    const isPlaylistTab = tab === 'playlist';
+    const numberedItems = useMemo(
+        () => (isPlaylistTab ? list.items.map((card, index) => ({ ...card, badgeText: formatEntryBadge(index, list.items.length) })) : list.items),
+        [isPlaylistTab, list.items],
+    );
     useLibraryHomeListRegistration({
         enabled: showList,
         getState: (): LibraryHomeListState => ({
@@ -80,7 +88,7 @@ export const BravaisHomeOnline: React.FC<BravaisHomeSourceCommonProps & {
             directoryKey: common.directoryKey,
             hiddenScope: common.hiddenScope,
             sections: [],
-            items: list.items,
+            items: numberedItems,
             isLoading: list.isLoading,
             actions: [],
             batchSelectionType: null,
@@ -103,19 +111,39 @@ export const BravaisHomeOnline: React.FC<BravaisHomeSourceCommonProps & {
     );
     // B10：账户位里的平台切换（account-select / account-logout）。
     const account = useBravaisHomeAccount(accountController, online);
-    const latest = useRef({ homeActions, providerId: online.providerId, onOpenGridView });
-    latest.current = { homeActions, providerId: online.providerId, onOpenGridView };
+    const openRequestRef = useRef(0);
+    React.useEffect(() => () => { openRequestRef.current += 1; }, [isPlaylistTab, online.providerId]);
+    const latest = useRef({ homeActions, providerId: online.providerId, onOpenGridView, onPlaySong });
+    latest.current = { homeActions, providerId: online.providerId, onOpenGridView, onPlaySong };
     const onOpen = useMemo(() => (card: Parameters<LibraryHomeActionsController['openOnlineCard']>[0]) => {
-        const { homeActions: actions, providerId, onOpenGridView: open } = latest.current;
-        void actions.openOnlineCard(card, providerId, open);
-    }, []);
+        const { homeActions: actions, providerId, onOpenGridView: open, onPlaySong: playSong } = latest.current;
+        if (!isPlaylistTab) {
+            void actions.openOnlineCard(card, providerId, open);
+            return;
+        }
+        const request = ++openRequestRef.current;
+        void (async () => {
+            try {
+                const tracks = await loadPlayableOnlinePlaylistTracks(card.raw, providerId, () => request !== openRequestRef.current);
+                if (request !== openRequestRef.current) return;
+                if (tracks.length > 0) {
+                    playSong(tracks[0], tracks);
+                    return;
+                }
+            } catch (error) {
+                if (request !== openRequestRef.current) return;
+                console.warn('[Folia] 首页打开在线歌单时读取曲目失败，回退到集合页', error);
+            }
+            void actions.openOnlineCard(card, providerId, open);
+        })();
+    }, [isPlaylistTab]);
     return (
         <BravaisHomeDirectory
             {...common}
             layerKey={`home:${tab}`}
             source="online"
             section={tab}
-            items={showList ? list.items : []}
+            items={showList ? numberedItems : []}
             isLoading={showList && list.isLoading}
             emptyMessage={emptyMessage}
             wallHint={wallHint}
@@ -125,7 +153,7 @@ export const BravaisHomeOnline: React.FC<BravaisHomeSourceCommonProps & {
             account={account}
             panelTitle={list.title}
             onOpen={onOpen}
-            isDirect={isPersonalFmCard}
+            isDirect={isPlaylistTab ? () => true : isPersonalFmCard}
         />
     );
 };
@@ -303,8 +331,9 @@ export const BravaisHomeNavidrome: React.FC<BravaisHomeSourceCommonProps & {
     const onOpen = useMemo(() => (card: Parameters<LibraryHomeActionsController['openNavidromeCard']>[0]) => {
         // One-song-per-tile cards hand the stable song id straight to the app-owned queue. The app
         // resolves it inside its own queue and pushes the mirrored state back; the page never opens
-        // an album collection for these. Outside the embedded route this returns false and the
-        // normal album / playlist open path runs unchanged.
+        // an album collection for these. Web is UI only: it never resolves or plays audio itself,
+        // it only forwards the stable song id to the app (buffering the tap if the bridge is not
+        // ready yet).
         if (card.playSongId && scriptingQueuePlayById(card.playSongId)) return;
         const { navidrome: current, homeActions: actionsController, onOpenGridView: open } = latest.current;
         actionsController.openNavidromeCard(card, resolveNavidromeCollectionType(current.section, card.id), open);

@@ -15,6 +15,11 @@ import { buildLocalLibraryIndex, followEntityRedirect } from '../../../utils/loc
 import { getLocalCoverAssetUrl } from '../../../services/localCoverAssetUrl';
 import type { FoliaPlaylist } from '../../../types/foliaPlaylist';
 import { getFoliaEntryLocalSongId } from '../../../utils/foliaPlaylistEntries';
+import { getFoliaPlaylist } from '../../../services/foliaPlaylist/foliaPlaylistService';
+import { isTrackShownUnplayable } from '../../../services/foliaPlaylist/trackSourceState';
+import { omni } from '../../../services/onlineMusic/omni';
+import { ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE, syncRemainingCollectionPages } from '../../../library/core/collection/resource/onlineCollectionSync.service';
+import { getPlaybackSongKey } from '../../../utils/appPlaybackGuards';
 
 // src/components/app/home/gridViewCollectionAdapters.ts
 // Converts home-surface collections into small GridView descriptors and resolves non-Netease tracks outside GridView.
@@ -234,6 +239,49 @@ export const resolveFoliaPlaylistTracks = (
         if (localSongId === null) return [withFoliaOriginalKey(entry.song, entry.originalKey)];
         return localTracks.get(localSongId) ?? [];
     });
+};
+
+/** 首页点 Folia 歌单卡：读完整歌单，去掉现在播不了的曲目（与集合页的「可播放曲目」同一规则）。 */
+export const loadPlayableFoliaPlaylistTracks = async (
+    playlistId: string,
+    localSongs: LocalSong[],
+    catalog?: { entities: LocalLibraryEntity[]; assignments: LocalLibraryAssignment[]; },
+): Promise<SongResult[]> => {
+    const playlist = await getFoliaPlaylist(playlistId);
+    if (!playlist) return [];
+    return resolveFoliaPlaylistTracks(playlist, localSongs, catalog).filter(track => !isTrackShownUnplayable(track));
+};
+
+/** 首页点在线歌单卡：读回整张歌单（首屏起先把翻页也补齐，播放队列才不是只有一页）。 */
+export const loadPlayableOnlinePlaylistTracks = async (
+    rawCollection: unknown,
+    providerId: OnlineProviderId,
+    isCancelled: () => boolean = () => false,
+): Promise<SongResult[]> => {
+    if (!rawCollection || typeof rawCollection !== 'object') return [];
+    const collection = createOnlineGridViewCollection(rawCollection, providerId);
+    const first = await omni.getCollectionTracks(collection, {
+        limit: ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE,
+        offset: 0,
+    });
+    if (isCancelled()) return [];
+    if (!first.hasMore) return first.items.filter(track => !isTrackShownUnplayable(track));
+    const result = await syncRemainingCollectionPages<SongResult>({
+        initialItems: first.items,
+        startOffset: first.nextOffset,
+        total: first.total,
+        upstreamTotal: typeof first.total === 'number' && first.total > first.nextOffset ? first.total : undefined,
+        fetchPage: offset => omni.getCollectionTracks(collection, {
+            limit: ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE,
+            offset,
+        }),
+        getKey: song => [getPlaybackSongKey(song), (song as UnifiedSong).collectionRowId].filter(Boolean).join('#'),
+        isCancelled,
+        onPage: () => {},
+    });
+    if (result.status === 'failed') throw result.error;
+    if (result.status === 'cancelled') return [];
+    return result.items.filter(track => !isTrackShownUnplayable(track));
 };
 
 const getLocalGridViewCoverSource = (songs: LocalSong[]): string | undefined => {

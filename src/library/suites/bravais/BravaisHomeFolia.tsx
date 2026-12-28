@@ -7,8 +7,10 @@ import { openFoliaPlaylistDialog } from '../../../components/folia-playlists/fol
 import { useScratchpadStore } from '../../../stores/useScratchpadStore';
 import { openSongNoteTag } from '../../../components/song-notes/songNoteNavigation';
 import { songNoteTagOfCard, useSongNoteTagCards } from '../../../components/song-notes/useSongNoteTagCards';
+import { loadPlayableFoliaPlaylistTracks } from '../../../components/app/home/gridViewCollectionAdapters';
 import { FOLIA_HOME_SECTIONS, isFoliaHomeSection, useFoliaHomeSectionStore } from '../../core/home/foliaHomeSection';
 import type { LibraryHomeCard } from '../../core/home/homeModel.contract';
+import type { LibraryHomeData, LibraryLocalCatalogSnapshot } from '../../core/home/home.contract';
 import type { LibraryCollectionDescriptor } from '../../core/collection/collection.contract';
 import type { LibraryHiddenScope } from '../../core/directory/directory.contract';
 import type { LibraryHomeActionsController, LibraryHomeListState } from '../../core/home/homeModel.contract';
@@ -22,6 +24,7 @@ import type { BravaisHomeSection } from './bravaisHomeModels';
 import type { BravaisHomeChrome } from './useBravaisHomeChrome';
 import BravaisHomeDirectory from './BravaisHomeDirectory';
 import { quickPriority } from './bravaisSeamQuickCells';
+import { formatEntryBadge } from './bravaisProjection';
 
 // src/library/suites/bravais/BravaisHomeFolia.tsx
 // 首页 Folia 组的墙，两个二级页签（core/home/foliaHomeSection，网格与 Bravais 共用一个选择）：
@@ -49,12 +52,20 @@ export const BravaisHomeFolia: React.FC<{
     meta: string;
     playlists: FoliaPlaylistSummary[];
     localSongs: LocalSong[];
-}> = ({ meta, playlists, localSongs, homeActions, onOpenGridView, ...common }) => {
+    onPlaySong: LibraryHomeData['onPlaySong'];
+    localLibraryCatalog: LibraryLocalCatalogSnapshot;
+}> = ({ meta, playlists, localSongs, onPlaySong, localLibraryCatalog, homeActions, onOpenGridView, ...common }) => {
     const { t } = useTranslation();
     const playlistFileInputRef = useRef<HTMLInputElement>(null);
+    const openRequestRef = useRef(0);
     const folia = useLibraryHomeFolia({ playlists, localSongs });
+    const numberedFoliaCards = useMemo(
+        () => folia.cards.map((card, index) => ({ ...card, badgeText: formatEntryBadge(index, folia.cards.length) })),
+        [folia.cards],
+    );
     const section = useFoliaHomeSectionStore(state => state.section);
     const setSection = useFoliaHomeSectionStore(state => state.setSection);
+    React.useEffect(() => () => { openRequestRef.current += 1; }, [section]);
     const onTags = section === 'tags';
     const tagCards = useSongNoteTagCards(onTags);
     const sections = useMemo<BravaisHomeSection[]>(() => FOLIA_HOME_SECTIONS.map(entry => ({
@@ -87,7 +98,7 @@ export const BravaisHomeFolia: React.FC<{
             directoryKey: onTags ? `${common.directoryKey}:tags` : common.directoryKey,
             hiddenScope: common.hiddenScope,
             sections: sections.map(entry => ({ id: entry.key, label: entry.label, active: entry.active })),
-            items: onTags ? tagCards : folia.cards,
+            items: onTags ? tagCards : numberedFoliaCards,
             isLoading: false,
             actions: foliaActions.map(action => ({ id: action.id, label: t(action.labelKey), disabled: action.disabled })),
             batchSelectionType: null,
@@ -117,15 +128,39 @@ export const BravaisHomeFolia: React.FC<{
         run: () => runActionRef.current(action.id),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- foliaActions 每次渲染都是新数组：按内容比较
     })), [menuKey, t]);
-    const latest = useRef({ homeActions, onOpenGridView });
-    latest.current = { homeActions, onOpenGridView };
+    const latest = useRef({ homeActions, onOpenGridView, onPlaySong, localSongs, localLibraryCatalog });
+    latest.current = { homeActions, onOpenGridView, onPlaySong, localSongs, localLibraryCatalog };
     const onOpen = useMemo(() => (card: LibraryHomeCard) => {
+        const request = ++openRequestRef.current;
         const tagKey = songNoteTagOfCard(card);
         if (tagKey) {
             openSongNoteTag(tagKey);
             return;
         }
-        latest.current.homeActions.openLocalGroup(card.raw as LocalLibraryGroup, latest.current.onOpenGridView);
+        const group = card.raw as LocalLibraryGroup;
+        const playlistId = group.playlistId;
+        if (!playlistId) {
+            latest.current.homeActions.openLocalGroup(group, latest.current.onOpenGridView);
+            return;
+        }
+        void (async () => {
+            try {
+                const tracks = await loadPlayableFoliaPlaylistTracks(
+                    playlistId,
+                    latest.current.localSongs,
+                    latest.current.localLibraryCatalog,
+                );
+                if (request !== openRequestRef.current) return;
+                if (tracks.length > 0) {
+                    latest.current.onPlaySong(tracks[0], tracks);
+                    return;
+                }
+            } catch (error) {
+                if (request !== openRequestRef.current) return;
+                console.warn('[Folia] 首页打开歌单时读取歌单失败，回退到集合页', error);
+            }
+            latest.current.homeActions.openLocalGroup(group, latest.current.onOpenGridView);
+        })();
     }, []);
 
     return (
@@ -148,7 +183,7 @@ export const BravaisHomeFolia: React.FC<{
                 layerKey="home:folia"
                 source="local"
                 section={onTags ? 'folia-tags' : 'folia'}
-                items={onTags ? tagCards : folia.cards}
+                items={onTags ? tagCards : numberedFoliaCards}
                 isLoading={false}
                 emptyMessage={t(onTags ? 'home.foliaTagsEmpty' : 'home.foliaEmpty')}
                 meta={meta}
@@ -157,8 +192,9 @@ export const BravaisHomeFolia: React.FC<{
                 menu={menu}
                 panelTitle={t(onTags ? 'home.foliaSectionTags' : 'home.foliaTitle')}
                 onOpen={onOpen}
+                isDirect={onTags ? undefined : () => true}
                 bounded={onTags}
-                shortcutCards={folia.cards}
+                shortcutCards={numberedFoliaCards}
             />
         </>
     );

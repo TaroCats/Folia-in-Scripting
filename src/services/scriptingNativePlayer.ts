@@ -133,8 +133,10 @@ function canonicalNativeTrackId(raw: string): string {
   return raw;
 }
 
+/** True once the app owns the queue: the page must delegate play/skip commands to it. */
+export const isScriptingQueueOwned = (): boolean => appQueueOwned;
 /** True once the app has selected a row and loaded it (page must not load that song again). */
-export const isAppQueueOwned = (): boolean => appQueueOwned && appQueueHasCurrent;
+export const isAppQueueCurrentLoaded = (): boolean => appQueueOwned && appQueueHasCurrent;
 
 function readClock(): number {
   if (!clockPlaying) return clockBase;
@@ -210,7 +212,9 @@ export function scriptingTransport(
   command: 'play' | 'pause' | 'stop' | 'seek' | 'rate' | 'volume',
   value?: number,
 ): boolean {
-  if (!isScriptingRoute()) return false;
+  // Web is UI only in the app script: every transport intent goes to the app engine,
+  // even before the first appQueue push has flipped playbackRoute to 'scripting'.
+  if (!isScriptingNativeMode()) return false;
   if (command === 'play' || command === 'pause') {
     transportExpectPlaying = command === 'play';
     transportGuardUntil = Date.now() + 700;
@@ -225,6 +229,55 @@ export function scriptingTransport(
 /** Set while the app invokes our registered queue control (lock-screen / end-of-song skip). */
 let appInitiatedQueueCall = false;
 
+// Keep a tap from Web until the native bridge accepts it. Web never resolves or plays audio
+// itself, so buffering avoids both a lost click and a local Web Audio fallback.
+let pendingNativePlayById: string | null = null;
+let pendingNativePlayTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingNativePlayAttempts = 0;
+const PENDING_NATIVE_PLAY_RETRY_MS = 150;
+const PENDING_NATIVE_PLAY_MAX_ATTEMPTS = 80;
+
+/** Retry a buffered playById until the WebView bridge is ready (or the tap expires). */
+export function flushPendingNativePlayById(): void {
+  const id = pendingNativePlayById;
+  if (id === null || !isScriptingNativeMode() || appInitiatedQueueCall) {
+    if (pendingNativePlayTimer !== null) {
+      clearTimeout(pendingNativePlayTimer);
+      pendingNativePlayTimer = null;
+    }
+    return;
+  }
+  if (post({ cmd: 'playById', id })) {
+    pendingNativePlayById = null;
+    pendingNativePlayAttempts = 0;
+    if (pendingNativePlayTimer !== null) {
+      clearTimeout(pendingNativePlayTimer);
+      pendingNativePlayTimer = null;
+    }
+    return;
+  }
+  pendingNativePlayAttempts += 1;
+  if (pendingNativePlayAttempts >= PENDING_NATIVE_PLAY_MAX_ATTEMPTS) {
+    pendingNativePlayById = null;
+    pendingNativePlayAttempts = 0;
+    if (pendingNativePlayTimer !== null) {
+      clearTimeout(pendingNativePlayTimer);
+      pendingNativePlayTimer = null;
+    }
+    console.warn('[ScriptingNative] playById bridge never became ready', id);
+    return;
+  }
+  pendingNativePlayTimer = setTimeout(flushPendingNativePlayById, PENDING_NATIVE_PLAY_RETRY_MS);
+}
+
+function bufferNativePlayById(id: string): void {
+  pendingNativePlayById = id;
+  pendingNativePlayAttempts = 0;
+  if (pendingNativePlayTimer === null) {
+    pendingNativePlayTimer = setTimeout(flushPendingNativePlayById, PENDING_NATIVE_PLAY_RETRY_MS);
+  }
+}
+
 /**
  * Web UI skip buttons. Once the app owns the queue the page no longer resolves or loads the next
  * source itself, so the skip must be handed to the controller that actually drives AVPlayer.
@@ -232,7 +285,7 @@ let appInitiatedQueueCall = false;
 export function scriptingQueueTransport(direction: 'next' | 'prev'): boolean {
   // Never bounce an app-initiated skip back into the app: that would advance two tracks or loop.
   if (appInitiatedQueueCall) return false;
-  if (!isScriptingRoute() || !isAppQueueOwned()) return false;
+  if (!isScriptingNativeMode()) return false;
   return post({ cmd: direction });
 }
 
@@ -240,15 +293,16 @@ export function scriptingQueueTransport(direction: 'next' | 'prev'): boolean {
  * Play a row of the app-owned queue by index (e.g. tapping a Lattice poster of a song that is
  * not the current one). The Web route cannot resolve or load the stream on its own once the app
  * owns the queue: `usePlaybackAudioBridge` deliberately short-circuits native `load` while
- * `isAppQueueOwned()` is true. Hand the index to the app controller, which resolves the source,
+ * `isAppQueueCurrentLoaded()` is true. Hand the index to the app controller, which resolves the source,
  * drives AVPlayer and re-pushes the mirrored queue/current index so every UI agrees.
  */
 export function scriptingQueuePlayIndex(index: number): boolean {
   // Never bounce an app-initiated row select back into the app (double advance / loop).
   if (appInitiatedQueueCall) return false;
-  if (!isScriptingRoute() || !isAppQueueOwned()) return false;
+  if (!isScriptingNativeMode()) return false;
   if (!Number.isFinite(index) || index < 0) return false;
-  return post({ cmd: 'playIndex', index });
+  if (post({ cmd: 'playIndex', index })) return true;
+  return isScriptingNativeMode();
 }
 
 /**
@@ -260,14 +314,16 @@ export function scriptingQueuePlayIndex(index: number): boolean {
 export function scriptingQueuePlayById(id: string): boolean {
   // Never bounce an app-initiated row select back into the app (double advance / loop).
   if (appInitiatedQueueCall) return false;
-  if (!isScriptingRoute() || !isAppQueueOwned()) return false;
   if (!id) return false;
-  return post({ cmd: 'playById', id });
+  if (!isScriptingNativeMode()) return false;
+  if (post({ cmd: 'playById', id })) return true;
+  bufferNativePlayById(id);
+  return true;
 }
 
 /** Returns true when the seek was handed to the native engine. */
 export function seekScriptingPlayback(time: number): boolean {
-  if (!isScriptingRoute()) return false;
+  if (!isScriptingNativeMode()) return false;
   const now = Date.now();
   clockBase = time;
   clockAt = now;
@@ -352,7 +408,7 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
 
   const rawIndex = Number(payload.currentIndex);
   const currentIndex = Number.isFinite(rawIndex)
-    ? Math.max(0, Math.min(tracks.length - 1, Math.trunc(rawIndex)))
+    ? Math.trunc(rawIndex)
     : -1;
   appQueueHasCurrent = currentIndex >= 0;
   const currentTrack = currentIndex >= 0 ? tracks[currentIndex] : null;

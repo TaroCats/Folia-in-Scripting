@@ -50,17 +50,25 @@ export type NavidromeCoverArtUrl = (coverArtId: string, size?: number) => string
  * Scripting 内置模式的 mirror 会给每个专辑带上 song 列表：展开成「一首歌一张卡」，点卡片直接把歌曲 id
  * 下发给 App 播放（`playSongId`），卡片封面仍用专辑图。普通 Subsonic 服务器不返回 song 时保留原专辑卡。
  */
+/** 徽标上的序号：两位起，条目多时跟着位数走（与 Bravais 集合里的条目序号同一写法）。 */
+const songEntryBadge = (index: number, total: number) => (
+    String(index + 1).padStart(Math.max(2, String(total).length), '0')
+);
+
 export const buildNavidromeAlbumCards = (albums: readonly SubsonicAlbum[], coverArtUrl: NavidromeCoverArtUrl): LibraryHomeCard[] => (
     albums.flatMap<LibraryHomeCard>(album => {
         const albumCover = album.coverArt ? coverArtUrl(album.coverArt, 600) : null;
-        if (album.song && album.song.length > 0) {
-            return album.song.map(song => ({
+        const songs = album.song;
+        if (songs && songs.length > 0) {
+            return songs.map((song, index) => ({
                 id: song.id,
                 name: song.title || album.name,
                 coverUrl: song.coverArt ? coverArtUrl(song.coverArt, 600) : (albumCover || createCoverPlaceholder(song.title || album.name, 'playlist')),
                 description: song.artist || album.artist,
                 raw: song,
                 playSongId: song.id,
+                type: 'track',
+                badgeText: songEntryBadge(index, songs.length),
             }));
         }
         return [{

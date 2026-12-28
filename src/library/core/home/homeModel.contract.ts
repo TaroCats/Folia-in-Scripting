@@ -161,6 +161,8 @@ export type LibraryHomeCard = {
     type?: string;
     coverUrl?: string;
     description?: string;
+    /** 卡片徽标的替换文字；首页 Folia 的歌单卡用它显示排序编号，没有就按种类和曲目数拼。 */
+    badgeText?: string;
     summary?: string;
     trackCount?: number;
     trackIds?: string[];

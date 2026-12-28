@@ -68,7 +68,7 @@ import { playbackFade } from '../../../../services/playbackFade';
 import { getProviderSongMetadata } from '../../../../services/onlineMusic/songMetadata';
 import { setStatusMessage as setStatusMsg, beginStatusLoading, completeStatusLoading, failStatusLoading, cancelStatusLoading, reviseStatusLoading, withStatusLoadingResult } from '../../../../stores/useStatusMessageStore';
 import { setAudioSrc, setCachedCoverUrl, setCurrentLineIndex, setCurrentSong, setDuration, setIsFmMode, setPlayQueue, setPlayerState, startLoadingToPlay, usePlaybackStore } from '../../../../stores/usePlaybackStore';
-import { isAppQueueOwned, isScriptingRoute, scriptingQueuePlayById, scriptingQueueTransport } from '../../../../services/scriptingNativePlayer';
+import { isScriptingNativeMode, scriptingQueuePlayById, scriptingQueueTransport } from '../../../../services/scriptingNativePlayer';
 import { askedSongKeyRef, askForSong, keepSongsOfProvidersStanding, playsDroppedSoFar, providerDropsSoFar, providerPlaysDroppedSoFar, showSong, startOfAskedSong, startPlay, withdrawAsk } from '../currentSong';
 import { personalFmEndingsSoFar } from '../personalFmEndings';
 import { loadOnlineSongAudio } from '../source/songAudioSource';
@@ -512,7 +512,7 @@ export function usePlaybackQueueController({
         options: PlaybackNavigationOptions = {}
     ) => {
         // App-owned queue: the Web route cannot resolve/load the stream on its own. The native
-        // audio bridge deliberately short-circuits `load` while `isAppQueueOwned()` is true, so a
+        // audio bridge deliberately short-circuits `load` while `isAppQueueCurrentLoaded()` is true, so a
         // tap on a non-current row (Lattice poster, queue row, album / playlist / search result)
         // would otherwise update the page's store while AVPlayer keeps sounding the old song.
         //
@@ -524,7 +524,7 @@ export function usePlaybackQueueController({
         //
         // This runs before every Web-only hook (beforePlay, FM, audioSrc/blob) so none of them
         // fire for a play the app owns. Note: isScriptingRoute also requires the route to be live.
-        if (isScriptingRoute() && isAppQueueOwned()) {
+        if (isScriptingNativeMode()) {
             const sourceRef = getPlaybackSourceRef(requestedSong);
             // Only short-circuit when the command was actually delivered. An app-initiated row
             // select (lock screen / queue sheet -> playSongAt) is flagged appInitiatedQueueCall,
@@ -1355,7 +1355,7 @@ export function usePlaybackQueueController({
         if (isNowPlayingStageActive) return;
         // App-owned queue: AVPlayer resolves and loads the next song. Advancing the page's
         // mirrored queue here races the app push and, with no load command, leaves the old track sounding.
-        if (isScriptingRoute() && isAppQueueOwned()) {
+        if (isScriptingNativeMode()) {
             scriptingQueueTransport('next');
             return;
         }
@@ -1495,7 +1495,7 @@ export function usePlaybackQueueController({
 
     const handlePrevTrack = useCallback(() => {
         if (isNowPlayingStageActive) return;
-        if (isScriptingRoute() && isAppQueueOwned()) {
+        if (isScriptingNativeMode()) {
             scriptingQueueTransport('prev');
             return;
         }

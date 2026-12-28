@@ -1,14 +1,15 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpDown, FileUp, Hash, ListMusic, ListPlus, Loader2, NotebookPen } from 'lucide-react';
 import DesktopGrid3DSurface, { type DesktopGrid3DAction } from './DesktopGrid3DSurface';
-import type { LocalSong, Theme } from '../../../../types';
+import type { LocalSong, SongResult, Theme } from '../../../../types';
 import type { FoliaPlaylistSummary } from '../../../../types/foliaPlaylist';
-import type { GridViewCollectionDescriptor } from '../../../../components/app/home/gridViewCollectionAdapters';
+import { loadPlayableFoliaPlaylistTracks, type GridViewCollectionDescriptor } from '../../../../components/app/home/gridViewCollectionAdapters';
 import { openFoliaPlaylistDialog } from '../../../../components/folia-playlists/foliaPlaylistDialogStore';
 import { useDebouncedFocusSync } from '../../../../hooks/useDebouncedFocusSync';
 import { useScratchpadStore } from '../../../../stores/useScratchpadStore';
 import type { LibraryHomeActionsController, LibraryHomeListState } from '../../../core/home/homeModel.contract';
+import type { LibraryLocalCatalogSnapshot } from '../../../core/home/home.contract';
 import type { LibraryDeclaredActions } from '../../../core/suite/suite.contract';
 import { resolveFoliaHomeActions, type FoliaHomeActionId } from '../../../core/home/foliaHomeModel';
 import { useLibraryHomeFolia } from '../../../core/home/useLibraryHomeFolia';
@@ -46,6 +47,8 @@ interface FoliaGrid3DViewProps {
     focusedIndex: number;
     setFocusedIndex: (index: number) => void;
     homeActions: LibraryHomeActionsController;
+    onPlaySong: (song: SongResult, playlistCtx?: SongResult[], isFmCall?: boolean) => void;
+    localLibraryCatalog: LibraryLocalCatalogSnapshot;
     directoryKey: string;
     declaredHomeActions?: LibraryDeclaredActions;
     onOpenGridView?: (collection: GridViewCollectionDescriptor) => void;
@@ -61,6 +64,8 @@ export const FoliaGrid3DView: React.FC<FoliaGrid3DViewProps> = ({
     focusedIndex,
     setFocusedIndex,
     homeActions,
+    onPlaySong,
+    localLibraryCatalog,
     directoryKey,
     declaredHomeActions,
     onOpenGridView,
@@ -71,9 +76,11 @@ export const FoliaGrid3DView: React.FC<FoliaGrid3DViewProps> = ({
 }) => {
     const { t } = useTranslation();
     const playlistFileInputRef = useRef<HTMLInputElement>(null);
+    const openRequestRef = useRef(0);
     const folia = useLibraryHomeFolia({ playlists, localSongs });
     const section = useFoliaHomeSectionStore(state => state.section);
     const setSection = useFoliaHomeSectionStore(state => state.setSection);
+    React.useEffect(() => () => { openRequestRef.current += 1; }, [section]);
     const onTags = section === 'tags';
     const tagCards = useSongNoteTagCards(onTags);
     // 标签页签自己的焦点位置（不和歌单的混在一起）。
@@ -97,7 +104,14 @@ export const FoliaGrid3DView: React.FC<FoliaGrid3DViewProps> = ({
         active: entry.key === section,
         onClick: () => setSection(entry.key),
     }));
-    const items = onTags ? tagCards : folia.cards;
+    const numberedFoliaCards = useMemo(
+        () => folia.cards.map((card, index) => ({
+            ...card,
+            description: String(index + 1).padStart(Math.max(2, String(folia.cards.length).length), '0'),
+        })),
+        [folia.cards],
+    );
+    const items = onTags ? tagCards : numberedFoliaCards;
     const actions: DesktopGrid3DAction[] = foliaActions.map(action => ({
         id: action.id,
         label: t(action.labelKey),
@@ -154,13 +168,33 @@ export const FoliaGrid3DView: React.FC<FoliaGrid3DViewProps> = ({
                 focusedIndex={onTags ? tagIndex : localIndex}
                 onFocusedIndexChange={onTags ? setTagIndex : setLocalIndex}
                 onSelect={(_, index) => {
+                    const request = ++openRequestRef.current;
                     const tagKey = onTags ? songNoteTagOfCard(tagCards[index] ?? {}) : null;
                     if (tagKey) {
                         openSongNoteTag(tagKey);
                         return;
                     }
                     const group = folia.groups.at(index);
-                    if (group) homeActions.openLocalGroup(group, collection => onOpenGridView?.(collection));
+                    if (!group) return;
+                    const playlistId = group.playlistId;
+                    if (!playlistId) {
+                        homeActions.openLocalGroup(group, collection => onOpenGridView?.(collection));
+                        return;
+                    }
+                    void (async () => {
+                        try {
+                            const tracks = await loadPlayableFoliaPlaylistTracks(playlistId, localSongs, localLibraryCatalog);
+                            if (request !== openRequestRef.current) return;
+                            if (tracks.length > 0) {
+                                onPlaySong(tracks[0], tracks);
+                                return;
+                            }
+                        } catch (error) {
+                            if (request !== openRequestRef.current) return;
+                            console.warn('[Folia] 首页打开歌单时读取歌单失败，回退到集合页', error);
+                        }
+                        homeActions.openLocalGroup(group, collection => onOpenGridView?.(collection));
+                    })();
                 }}
                 tabs={tabs}
                 tabsLabel={t('home.foliaTab')}

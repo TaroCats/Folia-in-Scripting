@@ -72,7 +72,6 @@ const BravaisWall: React.FC<BravaisWallProps> = ({
                 nowPlayingKey={nowPlayingKey}
                 expanded={expanded}
                 keyboardFocused={slot.key === focusedSlotKey}
-                queued={expanded && Boolean(item && display?.layer.queuedKeys.has(item.key))}
                 linked={Boolean(item && linkedKey !== null && item.key === linkedKey)}
                 pixelScale={pixelScale}
                 reducedMotion={reducedMotion}

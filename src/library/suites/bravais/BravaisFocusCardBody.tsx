@@ -1,5 +1,5 @@
 import React, { useState, type MouseEvent } from 'react';
-import { Check, Maximize2, MoreHorizontal, Pause, Play, Plus } from 'lucide-react';
+import { Maximize2, MoreHorizontal, Pause, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { WallTitle } from '../../../components/wall/WallTitle';
 import { PlayerState } from '../../../types';
@@ -10,12 +10,10 @@ import type { BravaisEntryMenuItem } from './bravaisSeamModels';
 import BravaisTileQuickActions from './BravaisTileQuickActions';
 
 // src/library/suites/bravais/BravaisFocusCardBody.tsx
-// 聚焦卡（6×6 就地展开的歌曲卡，设计稿 §7「聚焦卡」）的文字区：大标题，可点的歌手 / 专辑链接与时长，底部两个按钮
-// 「立即播放」「加入队列」（已在队列时是「✓ 已在队列」）。立即播放之后去哪由 folia 的「播放进入视图」决定
+// 聚焦卡（6×6 就地展开的歌曲卡，设计稿 §7「聚焦卡」）的文字区：大标题，可点的歌手 / 专辑链接与时长，
+// 底部是「立即播放」纯图标按钮。立即播放之后去哪由 folia 的「播放进入视图」决定
 // （宿主的播放端口），这里不另做原地播放。链接能不能点由 surface 判定（core 的 trackLinks 规则）。
-// 实测反馈 1：「立即播放」改成与 Lattice 展开海报同样的纯图标按钮（无文字，可访问名与 title 仍是「立即播放」）；
-// 队列按钮在「已在队列」时悬停 / 键盘聚焦显示「插入队列」——点它走的是应用的入队规则（applyQueueAddBehavior），
-// 已在队列里的歌会被挪到队尾或下一首（按播放设置里的「加入队列的默认位置」），并不是什么都不做。正在播放的那首点了不动，不换文案。
+// 实测反馈 1：「立即播放」改成与 Lattice 展开海报同样的纯图标按钮（无文字，可访问名与 title 仍是「立即播放」）。
 // 实测反馈 fb3：正在播放的那张卡上，播放键变成暂停 / 继续（宿主的播放开关，同一个纯图标按钮；Enter 同样），旁边多一个
 // 同族的纯图标「进入」按钮——按「播放后进入的视图」去 Lattice 或播放页（「留在原处」时去播放页）。只有展开的这一张订阅
 // 播放状态与那项设置（离散值，暂停 / 继续时才重渲染）。
@@ -46,7 +44,6 @@ export type BravaisFocusCardActions = {
 type BravaisFocusCardBodyProps = {
     slotKey: string;
     item: BravaisItem;
-    queued: boolean;
     /** 这张是正在播放的那首（它在队列里，但入队对它不起作用）。 */
     current: boolean;
     titleWidth: number;
@@ -59,7 +56,7 @@ const handled = (run: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
     run();
 };
 
-const BravaisFocusCardBody: React.FC<BravaisFocusCardBodyProps> = ({ slotKey, item, queued, current, titleWidth, actions }) => {
+const BravaisFocusCardBody: React.FC<BravaisFocusCardBodyProps> = ({ slotKey, item, current, titleWidth, actions }) => {
     const { t } = useTranslation();
     const artists = item.artists ?? [];
     const canOpenAlbum = Boolean(item.album) && actions.canOpenAlbum(item.key);
@@ -166,27 +163,6 @@ const BravaisFocusCardBody: React.FC<BravaisFocusCardBodyProps> = ({ slotKey, it
                         <Maximize2 aria-hidden />
                     </button>
                 )}
-                <button
-                    type="button"
-                    className={`bravais-chrome-button${queued && !current ? ' has-hover-label' : ''}`}
-                    data-bravais-action="enqueue"
-                    data-bravais-queued={queued || undefined}
-                    disabled={item.unavailable}
-                    onClick={handled(() => actions.enqueue(slotKey))}
-                >
-                    {queued && !current ? (
-                        // 两种文案叠在同一格里（宽度取两者较宽的），悬停 / 聚焦时换显示；藏着的那份 visibility:hidden，不进可访问名。
-                        <span className="bravais-enqueue-labels">
-                            <span className="bravais-enqueue-rest"><Check aria-hidden />{t('libraryBravais.inQueue')}</span>
-                            <span className="bravais-enqueue-hover"><Plus aria-hidden />{t('libraryBravais.insertIntoQueue')}</span>
-                        </span>
-                    ) : (
-                        <>
-                            {queued ? <Check aria-hidden /> : <Plus aria-hidden />}
-                            {queued ? t('libraryBravais.inQueue') : t('libraryBravais.addToQueue')}
-                        </>
-                    )}
-                </button>
             </span>
         </span>
         </>

@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     createLocalGridViewCollection,
     createNavidromeGridViewCollection,
+    loadPlayableOnlinePlaylistTracks,
     refreshLocalGridViewCollection,
     resolveLocalAlbumArtistDisplay,
     resolveLocalGridViewCoverSource,
@@ -11,7 +12,9 @@ import { resolveNavidromeGridViewTracks } from '../../../src/library/core/collec
 import { buildLocalHomeGroups } from '../../../src/library/core/home/localHomeModel';
 import { getLocalCoverAssetUrl } from '../../../src/services/localCoverAssetUrl';
 import { getProviderCollectionArtistLabel } from '../../../src/library/core/home/homeCards';
-import type { LocalLibraryGroup, LocalSong } from '../../../src/types';
+import { omni } from '../../../src/services/onlineMusic/omni';
+import { ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE } from '../../../src/library/core/collection/resource/onlineCollectionSync.service';
+import type { LocalLibraryGroup, LocalSong, SongResult } from '../../../src/types';
 import type { LocalLibraryAssignment, LocalLibraryEntity } from '../../../src/types/localLibrary';
 import { applyLocalLibraryEntityDisplay, applyLocalSongCoverDisplay } from '../../../src/services/playbackAdapters';
 
@@ -535,6 +538,115 @@ describe('gridViewCollectionAdapters', () => {
         expect(createNavidromeGridViewCollection(baseItem, 'artist').type).toBe('artist');
         expect(createNavidromeGridViewCollection(baseItem, 'random').type).toBe('random');
         expect(createNavidromeGridViewCollection(baseItem, 'favorites').type).toBe('favorites');
+    });
+});
+
+describe('loadPlayableOnlinePlaylistTracks', () => {
+    afterEach(() => vi.restoreAllMocks());
+    beforeEach(() => {
+        vi.spyOn(omni, 'getProviderNaming').mockReturnValue({ displayName: 'Netease', shortName: 'Netease' });
+        vi.spyOn(omni, 'isSourceSwitchedOn').mockReturnValue(true);
+    });
+
+    const track = (id: string, providerId = 'netease'): SongResult => ({
+        id,
+        name: id,
+        artists: [],
+        album: { id: 'album-1', name: 'Album' },
+        durationMs: 1000,
+        sourceRef: { kind: 'online', providerId: providerId as never, mediaId: id },
+    } as SongResult);
+    const playlist = { id: 'playlist-1', name: 'List', type: 'playlist', trackCount: 2 };
+
+    it('returns the first page as soon as the provider says there are no more', async () => {
+        const getCollectionTracks = vi.spyOn(omni, 'getCollectionTracks').mockResolvedValueOnce({
+            items: [track('a')],
+            hasMore: false,
+            nextOffset: 1,
+            total: 1,
+        } as any);
+
+        const tracks = await loadPlayableOnlinePlaylistTracks(playlist, 'netease');
+
+        expect(tracks.map(song => song.id)).toEqual(['a']);
+        expect(getCollectionTracks).toHaveBeenCalledTimes(1);
+        expect(getCollectionTracks.mock.calls[0][1]).toEqual({ limit: ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE, offset: 0 });
+    });
+
+    it('reads the remaining pages of a playlist before playing it', async () => {
+        const getCollectionTracks = vi.spyOn(omni, 'getCollectionTracks')
+            .mockResolvedValueOnce({ items: [track('a')], hasMore: true, nextOffset: 1, total: 2 } as any)
+            .mockResolvedValueOnce({ items: [track('b')], hasMore: false, nextOffset: 2, total: 2 } as any);
+
+        const tracks = await loadPlayableOnlinePlaylistTracks(playlist, 'netease');
+
+        expect(tracks.map(song => song.id)).toEqual(['a', 'b']);
+        expect(getCollectionTracks.mock.calls.map(call => call[1])).toEqual([
+            { limit: ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE, offset: 0 },
+            { limit: ONLINE_COLLECTION_BACKGROUND_PAGE_SIZE, offset: 1 },
+        ]);
+    });
+
+    it('does not treat a page-sized total as the whole playlist when the provider says there is more', async () => {
+        const getCollectionTracks = vi.spyOn(omni, 'getCollectionTracks')
+            .mockResolvedValueOnce({ items: [track('a')], hasMore: true, nextOffset: 1, total: 1 } as any)
+            .mockResolvedValueOnce({ items: [track('b')], hasMore: false, nextOffset: 2, total: 2 } as any);
+
+        const tracks = await loadPlayableOnlinePlaylistTracks(playlist, 'netease');
+
+        expect(tracks.map(song => song.id)).toEqual(['a', 'b']);
+        expect(getCollectionTracks).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns no tracks for a card that has no collection data', async () => {
+        expect(await loadPlayableOnlinePlaylistTracks(null, 'netease')).toEqual([]);
+    });
+
+    it('drops tracks whose source is currently off', async () => {
+        vi.mocked(omni.isSourceSwitchedOn).mockImplementation(id => id === 'netease');
+        vi.spyOn(omni, 'getCollectionTracks').mockResolvedValueOnce({
+            items: [track('a'), track('b', 'other')],
+            hasMore: false,
+            nextOffset: 2,
+            total: 2,
+        } as any);
+
+        const tracks = await loadPlayableOnlinePlaylistTracks(playlist, 'netease');
+
+        expect(tracks.map(song => song.id)).toEqual(['a']);
+    });
+
+    it('stops before reading more pages when the caller cancels', async () => {
+        vi.spyOn(omni, 'getCollectionTracks').mockResolvedValueOnce({
+            items: [track('a')],
+            hasMore: true,
+            nextOffset: 1,
+            total: 2,
+        } as any);
+        let checks = 0;
+
+        const tracks = await loadPlayableOnlinePlaylistTracks(playlist, 'netease', () => ++checks > 1);
+
+        expect(tracks).toEqual([]);
+        expect(omni.getCollectionTracks).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws when a later page fails instead of playing a partial queue', async () => {
+        vi.useFakeTimers();
+        try {
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+            vi.spyOn(omni, 'getCollectionTracks')
+                .mockResolvedValueOnce({ items: [track('a')], hasMore: true, nextOffset: 1, total: 2 } as any)
+                .mockRejectedValue(new Error('page failed'));
+
+            const pending = loadPlayableOnlinePlaylistTracks(playlist, 'netease');
+            const expectation = expect(pending).rejects.toThrow('page failed');
+            await vi.advanceTimersByTimeAsync(10000);
+
+            await expectation;
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 
