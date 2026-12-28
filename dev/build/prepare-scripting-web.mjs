@@ -12,10 +12,11 @@
  *     that otherwise makes WKWebView request aistudiocdn.com on first load).
  *  3. Drops build outputs the script never uses (stage-client / mod-export).
  *  4. Stabilizes Vite/Rolldown content-hashed asset names (e.g. main-02IQf-yW.js ->
- *     main.js) and rewrites every reference. The in-app HttpServer serves static files
- *     with Cache-Control: no-cache, and Scripting's remoteResource sync never deletes
- *     files, so hashes only caused unbounded accumulation of stale assets. Stable names
- *     mean every rebuild produces exactly the same file set.
+ *     main.js), rewrites every reference, and appends `?v=<content stamp>` so the in-app
+ *     HttpServer can serve `/assets/*` as `immutable` while HTML/runtime-config.js stay
+ *     `no-store`. Scripting's remoteResource sync never deletes files, so hashes only
+ *     caused unbounded accumulation of stale assets. Stable names + one content stamp
+ *     mean every rebuild produces exactly the same file set with a fresh cache URL.
  *  5. Converts PNG/JPG images to WebP and inlines them as base64 data URLs in the JS,
  *     then deletes the image files. Cuts total image bytes by ~90% and the asset count
  *     by ~28 files. Requires the `sharp` devDependency (declared in package.json).
@@ -46,8 +47,9 @@ fs.cpSync(distDir, webDir, { recursive: true })
 console.log('copied dist ->', webDir)
 
 // 1b. Stabilize hashed asset names so the published file set is byte-for-byte stable across
-// rebuilds. The in-app HttpServer serves every static file with Cache-Control: no-cache, so
-// content hashes give us zero cache-busting value locally. They only hurt: Scripting's
+// rebuilds. The in-app HttpServer serves versioned `/assets/*` with Cache-Control: immutable
+// and all other files with no-store; step 1d stamps the stable names with the build content
+// hash so a rebuild always gets a fresh URL. Hashed file names only hurt: Scripting's
 // remoteResource sync ADDS/OVERWRITES but never DELETES, so each rebuild left a brand-new set
 // of hash-named files on the device forever.
 //
@@ -170,9 +172,61 @@ async function inlineImagesAsDataUrls(dir) {
 }
 await inlineImagesAsDataUrls(webDir)
 
+// 1d. Version stable asset URLs with a content stamp so WKWebView can cache `/assets/*`
+// with `immutable` without ever serving a stale bundle. Scripting's remoteResource sync
+// never deletes files, so stable names + `?v=<stamp>` is the only cache-busting handle
+// that keeps the published file set bounded. The in-app HttpServer reads
+// `assets/build-stamp.txt` once at boot and only sends `public, max-age=31536000,
+// immutable` when the URL carries the current stamp; documents and runtime-config.js
+// stay `no-store`.
+import crypto from 'node:crypto';
+
+function versionAssetRefs(dir) {
+  const assetDir = path.join(dir, 'assets');
+  if (!fs.existsSync(assetDir)) return;
+  const assetNames = new Set(fs.readdirSync(assetDir).filter(n => fs.statSync(path.join(assetDir, n)).isFile()));
+  const mainPath = path.join(assetDir, 'main.js');
+  const hash = crypto.createHash('sha256');
+  for (const name of [...assetNames].sort()) {
+    hash.update(name);
+    hash.update(fs.readFileSync(path.join(assetDir, name)));
+  }
+  const stamp = hash.digest('hex').slice(0, 12);
+  fs.writeFileSync(path.join(assetDir, 'build-stamp.txt'), stamp + '\n', 'utf8');
+
+  // Only rewrite textual references to files that exist in assets/. Handles Vite's
+  // `/assets/foo.js`, `assets/foo.js`, and relative `./foo.js` (dynamic imports/workers).
+  const refRe = /(?:\/assets\/|assets\/|\.\/)([A-Za-z0-9_.@-]+\.(?:js|css|svg|woff2?|ttf|png|jpe?g|webp|ico|json))(?![A-Za-z0-9_?&=./-])/g;
+  let rewritten = 0;
+  for (const rel of walkFiles(dir)) {
+    if (!TEXT_FILE_RE.test(rel) || rel === 'assets/build-stamp.txt') continue;
+    const full = path.join(dir, rel);
+    let text;
+    try { text = fs.readFileSync(full, 'utf8'); } catch { continue; }
+    const next = text.replace(refRe, (match, name) => {
+      if (!assetNames.has(name)) return match;
+      const prefix = match.slice(0, match.length - name.length);
+      return `${prefix}${name}?v=${stamp}`;
+    });
+    if (next !== text) {
+      fs.writeFileSync(full, next, 'utf8');
+      rewritten++;
+    }
+  }
+  console.log(`versioned asset refs: stamp=${stamp}, ${rewritten} files rewritten`);
+}
+versionAssetRefs(webDir)
+
 // 2. Strip the CDN importmap from index.html
 const indexPath = path.join(webDir, 'index.html')
 let html = fs.readFileSync(indexPath, 'utf8')
+// Rolldown emits modulepreload hints for every dynamic-import group reachable anywhere in the
+// graph. pixi-runtime / three-runtime are only used by lazy visualizers (hanabi/lumiere/diorama),
+// so preloading them would download ~1.7 MB of WebGL/3D code on the home screen for nothing.
+const lazyPreloadRe = /<link\s+rel=["']modulepreload["'][^>]*href=["']\/assets\/(?:pixi-runtime|three-runtime)\.js[^>]*>\s*/gi
+const preloadsRemoved = (html.match(lazyPreloadRe) || []).length
+html = html.replace(lazyPreloadRe, '')
+if (preloadsRemoved) console.log('removed lazy runtime modulepreloads:', preloadsRemoved)
 const importmapRe = /<script\s+type=["']importmap["'][^>]*>[\s\S]*?<\/script>/gi
 const stripped = html.replace(importmapRe, '')
 if (stripped === html) {
@@ -232,11 +286,11 @@ if (html.includes('__foliaBootProblems')) {
   console.warn('WARN: boot diagnostic already present')
 } else if (html.includes('</body>')) {
   html = html.replace('</body>', BOOT_DIAGNOSTIC + '\n  </body>')
-  fs.writeFileSync(indexPath, html, 'utf8')
   console.log('injected boot diagnostic into index.html')
 } else {
   console.warn('WARN: no </body> anchor for boot diagnostic')
 }
+fs.writeFileSync(indexPath, html, 'utf8')
 
 // 4. Prune every unreferenced hashed asset via a transitive reference closure.
 // Scripting's remoteResource sync only ADDS/OVERWRITES files on the device, never deletes, so

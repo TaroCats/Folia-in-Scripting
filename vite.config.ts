@@ -726,6 +726,19 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
                 test: /virtual:icu-folia-(dict|hmm)/,
                 priority: 2,
               },
+              // 仅被 React.lazy 的歌词/可视化样式动态引用的大型渲染库，独立成按需 chunk，
+              // 避免首屏加载时解析 2MB+ 的 WebGL/3D 代码（RemoteResource 同步仍需拷贝文件，
+              // 但数量只有 2 个，不会像 lucide 图标那样拆成上千个小文件）。
+              {
+                name: 'pixi-runtime',
+                test: /[\\/]node_modules[\\/]pixi\.js[\\/]/,
+                priority: 3,
+              },
+              {
+                name: 'three-runtime',
+                test: /[\\/]node_modules[\\/]three[\\/]/,
+                priority: 3,
+              },
               // Catch-all：高优先级组先捕获词库，剩下的全部进 main。priority 最低。
               { name: 'main', test: /.*/, priority: 1 },
             ],
