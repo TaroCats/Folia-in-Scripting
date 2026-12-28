@@ -443,7 +443,11 @@ async function applyAppQueue(payload: NativeStatePayload): Promise<void> {
     store.setPlayQueue(songs);
   }
   if (!current) return;
-  if (queueChanged) store.setCurrentSong(current);
+  // The app's current row is authoritative. A previous session restore (or a late store write)
+  // may have left a different song current, so always align it before resolving lyrics.
+  if (queueChanged || !store.currentSong || getPlaybackSongKey(store.currentSong) !== getPlaybackSongKey(current)) {
+    store.setCurrentSong(current);
+  }
   // Match the id the native engine will echo in `state` events (loadScriptingTrack posts this key).
   lastTrackId = getPlaybackSongKey(current);
 

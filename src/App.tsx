@@ -103,7 +103,7 @@ import { useHifiMediaSessionKeepAlive } from './components/hifi/useHifiMediaSess
 import { useHifiMpris } from './components/hifi/useHifiMpris';
 import { useHifiWebRouteNotice } from './components/hifi/useHifiWebRouteNotice';
 import { isHifiRoute, useHifiTrackStore } from './services/hifi/hifiPlayback';
-import { installScriptingNativeBridge, publishScriptingQueue, registerScriptingQueueControl, seekScriptingPlayback } from './services/scriptingNativePlayer';
+import { installScriptingNativeBridge, isScriptingNativeMode, publishScriptingQueue, registerScriptingQueueControl, seekScriptingPlayback } from './services/scriptingNativePlayer';
 import { installScriptingCacheBridge } from './services/scriptingCacheBridge';
 import { installScriptingWebPreferencesBridge } from './services/scriptingWebPreferencesBridge';
 import { hifiEngine } from './services/hifi/hifiEngine';
@@ -985,7 +985,10 @@ export default function App() {
         clearPersistedStagePlaybackCache,
         loadLocalSongs,
         loadFoliaPlaylists,
-        canRestoreSession: windowPlaybackHandoffRestoreStatus === 'none',
+        // In the Scripting app the native engine is the sole owner of playback/session restore:
+        // restoring the page's remembered song here would race the app's resume and leave the
+        // Web lyric view showing a different track from the one AVPlayer is sounding.
+        canRestoreSession: windowPlaybackHandoffRestoreStatus === 'none' && !isScriptingNativeMode(),
         shouldAutoPlayRef: shouldAutoPlay,
     });
 
