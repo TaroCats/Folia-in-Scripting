@@ -364,7 +364,9 @@ function parseQueueDurationSeconds(value: unknown): number {
 /** Build the smallest faithful NavidromeSong the Folia UI can render from an app queue row. */
 function appQueueTrackToSong(track: AppQueueTrack, index: number): NavidromeSong {
   const navidromeId = String(track.navidromeId || track.id || '');
-  const numericId = parseInt(navidromeId.replace(/\D/g, ''), 10);
+  const numericId = navidromeId.startsWith('plugin:')
+    ? (() => { let hash = 0; for (let i = 0; i < navidromeId.length; i++) hash = (hash * 31 + navidromeId.charCodeAt(i)) | 0; return Math.abs(hash); })()
+    : parseInt(navidromeId.replace(/\D/g, ''), 10);
   const cover = track.coverArtUrl || track.artwork || undefined;
   return {
     // Negative id avoids colliding with online/local catalogues, matching toNavidromeSong().
